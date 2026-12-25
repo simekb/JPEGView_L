@@ -310,7 +310,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 		}
 
 		int nRowSize = Helpers::DoPadding(nWidth * nChannels, 4);
-		pPixelData = new(std::nothrow) char[nRowSize * nHeight];
+		// 64-bit on purpose: 65535 x 65535 x 4 wraps around in 32 bits and would allocate a far too small buffer
+		const size_t nPixelDataSize = (size_t)nRowSize * nHeight;
+		pPixelData = new(std::nothrow) char[nPixelDataSize];
 		if (pPixelData == NULL) {
 			bOutOfMemory = true;
 			ThrowIf(true);
@@ -321,7 +323,10 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 		unsigned char* p = (unsigned char*)pBuffer;
 		if (nCompressionMethod == COMPRESSION_RLE) {
 			// Skip byte counts for scanlines
-			p += nHeight * nRealChannels * 2 * nVersion;
+			const size_t nByteCountsSize = (size_t)nHeight * nRealChannels * 2 * nVersion;
+			// The byte counts are read from the buffer below, a truncated file must not cause reads past its end
+			ThrowIf(nChannels > nRealChannels || nByteCountsSize > nImageDataSize);
+			p += nByteCountsSize;
 			unsigned char* pOffset = p;
 			for (unsigned channel = 0; channel < nChannels; channel++) {
 				unsigned rchannel;
@@ -347,9 +352,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 							p += 1;
 
 							for (unsigned i = count; i < count + c; i++) {
-								unsigned char* scan = (unsigned char*)pPixelData + row * nRowSize + i * nChannels;
+								unsigned char* scan = (unsigned char*)pPixelData + (size_t)row * nRowSize + i * nChannels;
 								unsigned char* pixel = scan + rchannel;
-								ThrowIf(pixel >= (unsigned char*)pPixelData + nRowSize * nHeight);
+								ThrowIf(pixel >= (unsigned char*)pPixelData + nPixelDataSize);
 								*pixel = value;
 							}
 						} else if (c < 128) {
@@ -360,9 +365,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 								unsigned char value = *p;
 								p += 1;
 
-								unsigned char* scan = (unsigned char*)pPixelData + row * nRowSize + i * nChannels;
+								unsigned char* scan = (unsigned char*)pPixelData + (size_t)row * nRowSize + i * nChannels;
 								unsigned char* pixel = scan + rchannel;
-								ThrowIf(pixel >= (unsigned char*)pPixelData + nRowSize * nHeight);
+								ThrowIf(pixel >= (unsigned char*)pPixelData + nPixelDataSize);
 								*pixel = value;
 							}
 						}
@@ -398,9 +403,9 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 						unsigned char value = *p;
 						p += 1;
 
-						unsigned char* scan = (unsigned char*)pPixelData + row * nRowSize + count * nChannels;
+						unsigned char* scan = (unsigned char*)pPixelData + (size_t)row * nRowSize + count * nChannels;
 						unsigned char* pixel = scan + rchannel;
-						ThrowIf(pixel >= (unsigned char*)pPixelData + nRowSize * nHeight);
+						ThrowIf(pixel >= (unsigned char*)pPixelData + nPixelDataSize);
 						*pixel = value;
 					}
 				}
@@ -413,7 +418,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 			if (nColorMode == MODE_CMYK) {
 				// Blend K channel for CMYK images.
 				uint32* pImage32 = (uint32*)pPixelData;
-				for (int i = 0; i < nWidth * nHeight; i++)
+				for (size_t i = 0; i < (size_t)nWidth * nHeight; i++)
 					*pImage32++ = Helpers::AlphaBlendBackground(*pImage32, 0);
 			} else {
 				// Blend alpha channel for RGBA images
