@@ -129,8 +129,12 @@ jobs:
           msbuild src/JPEGView.sln /t:JPEGView /p:Platform=x64 /p:Configuration=Release /p:EnableASAN=true /v:minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\*" -Include clang_rt.asan_dynamic-x86_64.dll, llvm-symbolizer.exe |
-            Copy-Item -Destination src/JPEGView/bin/x64/Release
+          # Several toolsets are installed, the DLL must belong to the one that was used
+          $version = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt").Trim()
+          Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\clang_rt.asan_dynamic-x86_64.dll" | ForEach-Object { Write-Host $_.FullName }
+          foreach ($file in 'clang_rt.asan_dynamic-x86_64.dll', 'llvm-symbolizer.exe') {
+            Copy-Item "$vs\VC\Tools\MSVC\$version\bin\Hostx64\x64\$file" src/JPEGView/bin/x64/Release
+          }
 
       - name: Open damaged images
         shell: pwsh

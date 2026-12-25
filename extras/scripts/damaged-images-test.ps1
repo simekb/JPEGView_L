@@ -9,6 +9,9 @@ $random = [Random]::new($Seed)
 $special = 0, 1, 0x7F, 0x80, 0xFF
 $env:ASAN_OPTIONS = "allocator_may_return_null=1:log_path=$root\asan"
 Write-Host "Seed $Seed"
+# Inherited by the program: errors of the loader, such as a missing DLL, end it instead of showing a message
+Add-Type -Namespace Damaged -Name Win32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+[void][Damaged.Win32]::SetErrorMode(1)
 
 $shows = foreach ($n in 1..$Processes) {
 	$dir = (New-Item -ItemType Directory "$root\$n").FullName

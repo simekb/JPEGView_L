@@ -72,6 +72,18 @@ $bad = Join-Path ([IO.Path]::GetTempPath()) 'marker.jpg'
 [IO.File]::WriteAllBytes($bad, [byte[]](0xFF,0xD8,0xFF,0xE0,0xFF,0xF0) + [byte[]]::new(194))
 if (-not (Test-Image $bad $false)) { $failed++ }
 
+# Files that make the decoders of PNG and JPEG give up at the start and in the middle
+foreach ($part in 'text.png', 'cut.png', 'cut.jpg') {
+	$bad = Join-Path ([IO.Path]::GetTempPath()) $part
+	[byte[]]$bytes = switch ($part) {
+		'text.png' { [Text.Encoding]::ASCII.GetBytes('This is not an image') }
+		'cut.png' { [IO.File]::ReadAllBytes("$PSScriptRoot/../test-images/anim.png")[0..99] }
+		'cut.jpg' { [IO.File]::ReadAllBytes("$PSScriptRoot/../test-images/test.jpg")[0..99] }
+	}
+	[IO.File]::WriteAllBytes($bad, $bytes)
+	if (-not (Test-Image $bad $false)) { $failed++ }
+}
+
 # Archives in a path with characters that are not in the code page of Windows
 foreach ($ext in 'cbz', 'cb7') {
 	$archive = Join-Path ([IO.Path]::GetTempPath()) ([regex]::Unescape("\u6f2b\u753b \u7b2c\u4e00\u5377.$ext"))
