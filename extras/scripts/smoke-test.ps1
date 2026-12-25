@@ -53,6 +53,19 @@ $bad = Join-Path ([IO.Path]::GetTempPath()) 'bad.psd'
 [IO.File]::WriteAllBytes($bad, $psd + [byte[]]::new(64))
 if (-not (Test-Image $bad $false)) { $failed++ }
 
+# SVG files must not open other files, and must not crash because of their structure
+$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">{0}</svg>'
+$png = (Resolve-Path "$PSScriptRoot/../test-images/test.png").Path
+$badSvgs = @{
+	'external.svg' = $svg -f "<image width='160' height='120' href='$png'/>"
+	'deep.svg' = $svg -f (('<g>' * 100000) + ('</g>' * 100000))
+}
+foreach ($name in $badSvgs.Keys) {
+	$bad = Join-Path ([IO.Path]::GetTempPath()) $name
+	[IO.File]::WriteAllText($bad, $badSvgs[$name])
+	if (-not (Test-Image $bad $false)) { $failed++ }
+}
+
 # ---- User interface: navigation panel, context menu, adjustment panel and command search, in Chinese
 Add-Type -Namespace Smoke -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -215,6 +228,16 @@ Send-Keys '^k'
 Send-Keys 'exit'
 Send-Keys '~'
 Test-That 'found command is executed' ($p.WaitForExit(3000))
+if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+
+# Transparent SVG with text in a font without Chinese characters
+$text = "<circle cx='80' cy='75' r='35' fill='gold' fill-opacity='0.8'/><text x='12' y='28' font-family='Arial' font-size='20'>SVG \u4e2d\u6587 abc</text>"
+[IO.File]::WriteAllText("$dir/text.svg", ($svg -f [regex]::Unescape($text)))
+$p = Start-Process $Exe -ArgumentList "`"$dir\text.svg`"" -PassThru
+Start-Sleep -Seconds 4
+Save-Screen 'svg'
+$p.Refresh()
+Test-That 'SVG with text is open' ($p.MainWindowTitle -like '*text.svg*') $p.MainWindowTitle
 if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 
 if ($failed) { throw "$failed check(s) failed" }

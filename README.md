@@ -46,7 +46,8 @@ JPEGView has built-in support the following formats:
 
 * Popular: JPEG, GIF
 * Lossless: BMP, PNG, TIFF, PSD
-* Web: WEBP, JXL, HEIF/HEIC, AVIF
+* Web: WEBP, JXL, HEIF/HEIC, AVIF, SVG (without animations and external files)
+* Game textures: DDS (BC1 - BC7 and uncompressed)
 * Legacy: TGA, WDP, HDP, JXR
 * Camera RAW formats:
   * Adobe (DNG), Canon (CRW, CR2, CR3), Nikon (NEF, NRW), Sony (ARW, SR2)

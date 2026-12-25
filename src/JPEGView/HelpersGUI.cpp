@@ -441,6 +441,7 @@ namespace HelpersGUI {
 		const int BUF_LEN = 512;
 		TCHAR buff[BUF_LEN];
 		buff[0] = 0;
+		SelectDefaultGUIFont(dc);
 		CRect rectText(0, clientRect.Height()/2 - HelpersGUI::ScaleToScreen(40), clientRect.Width(), clientRect.Height());
 		switch (nFileLoadError) {
 			case FileLoad_PasteFromClipboardFailed:

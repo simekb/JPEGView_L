@@ -35,13 +35,13 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: vcpkg-cache
-          key: vcpkg-${{ hashFiles('vcpkg.json', 'extras/vcpkg-triplets/**') }}
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'extras/vcpkg-triplets/**', 'extras/vcpkg-ports/**') }}
           restore-keys: vcpkg-
 
       - name: Build libraries from source
         shell: pwsh
         run: |
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --clean-after-build
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --overlay-ports=extras/vcpkg-ports --clean-after-build
           exit $LASTEXITCODE
 
       # Also after a failure, so that the libraries which were built are not built again

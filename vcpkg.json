@@ -6,6 +6,7 @@
   "dependencies": [
     "7zip",
     "bit7z",
+    { "name": "directxtex", "default-features": false },
     "lcms",
     { "name": "libavif", "features": ["dav1d"] },
     { "name": "libheif", "default-features": false, "features": ["dav1d", "libde265"] },
@@ -14,6 +15,7 @@
     { "name": "libpng", "features": ["apng"] },
     "libraw",
     "libwebp",
+    "lunasvg",
     {
       "$comment": "Not used directly: libavif needs libjpeg through libyuv, but its port does not say so",
       "name": "libyuv",

@@ -1,0 +1,356 @@
+diff --git a/source/graphics.cpp b/source/graphics.cpp
+index 248c087..6c22ca9 100644
+--- a/source/graphics.cpp
++++ b/source/graphics.cpp
+@@ -1,4 +1,6 @@
+ #include "graphics.h"
++
++#include <new>
+ #include "lunasvg.h"
+ 
+ #include <cfloat>
+@@ -481,11 +483,61 @@ float Font::xHeight() const
+     return extents.h;
+ }
+ 
++// Missing characters are drawn as glyph 0, which has the same metrics as a code point that is never assigned
++static bool hasGlyph(plutovg_font_face_t* face, plutovg_codepoint_t codepoint)
++{
++    float advance[2], bearing[2];
++    plutovg_rect_t extents[2];
++    plutovg_font_face_get_glyph_metrics(face, 1000.f, codepoint, &advance[0], &bearing[0], &extents[0]);
++    plutovg_font_face_get_glyph_metrics(face, 1000.f, 0x10FFFF, &advance[1], &bearing[1], &extents[1]);
++    return advance[0] != advance[1] || bearing[0] != bearing[1] || extents[0].x != extents[1].x
++        || extents[0].y != extents[1].y || extents[0].w != extents[1].w || extents[0].h != extents[1].h;
++}
++
++static FontFace selectFace(const FontFace& face, plutovg_codepoint_t codepoint)
++{
++    if(codepoint < 0x80 || hasGlyph(face.get(), codepoint))
++        return face;
++    static const char* const fallbacks[] = {
++#if defined(__linux__)
++        "Noto Sans CJK SC", "\xE6\x96\x87\xE6\xB3\x89\xE9\xA9\x9B\xE6\xAD\xA3\xE9\xBB\x91", "DejaVu Sans"
++#else
++        "Microsoft YaHei", "\xE5\xBE\xAE\xE8\xBB\x9F\xE6\xAD\xA3\xE9\xBB\x91\xE9\xAB\x94" /* Microsoft JhengHei */, "Yu Gothic", "MS Gothic", "Malgun Gothic",
++        "Segoe UI", "Segoe UI Symbol", "Nirmala UI", "Leelawadee UI"
++#endif
++    };
++    for(auto name : fallbacks) {
++        auto fallback = fontFaceCache()->getFontFace(name, false, false);
++        if(!fallback.isNull() && hasGlyph(fallback.get(), codepoint)) {
++            return fallback;
++        }
++    }
++    return face;
++}
++
++// Splits the text into parts which can be drawn with one font, returns the width
++template<typename Function>
++static float forEachFontRun(const std::u32string_view& text, const Font& font, Function function)
++{
++    float width = 0.f;
++    if(font.size() <= 0.f || font.face().isNull())
++        return width;
++    for(size_t start = 0; start < text.length();) {
++        auto face = selectFace(font.face(), text[start]);
++        auto end = start + 1;
++        while(end < text.length() && selectFace(font.face(), text[end]).get() == face.get())
++            ++end;
++        auto run = text.substr(start, end - start);
++        function(run, face, width);
++        width += plutovg_font_face_text_extents(face.get(), font.size(), run.data(), run.length(), PLUTOVG_TEXT_ENCODING_UTF32, nullptr);
++        start = end;
++    }
++    return width;
++}
++
+ float Font::measureText(const std::u32string_view& text) const
+ {
+-    if(m_size > 0.f && !m_face.isNull())
+-        return plutovg_font_face_text_extents(m_face.get(), m_size, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, nullptr);
+-    return 0;
++    return forEachFontRun(text, *this, [](const std::u32string_view&, const FontFace&, float) {});
+ }
+ 
+ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
+@@ -496,12 +548,19 @@ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
+ std::shared_ptr<Canvas> Canvas::create(float x, float y, float width, float height)
+ {
+     constexpr int kMaxSize = 1 << 15;
+-    if(width <= 0 || height <= 0 || width >= kMaxSize || height >= kMaxSize)
++    constexpr float kMaxPixels = 1e8f;
++    constexpr float kMaxPosition = 1e9f;
++    // Also false for NaN
++    auto valid = width > 0 && height > 0 && width < kMaxSize - 2 && height < kMaxSize - 2 && width * height < kMaxPixels
++        && std::abs(x) < kMaxPosition && std::abs(y) < kMaxPosition;
++    if(!valid)
+         return std::shared_ptr<Canvas>(new Canvas(0, 0, 1, 1));
+     auto l = static_cast<int>(std::floor(x));
+     auto t = static_cast<int>(std::floor(y));
+     auto r = static_cast<int>(std::ceil(x + width));
+     auto b = static_cast<int>(std::ceil(y + height));
++    if(r <= l || b <= t)
++        return std::shared_ptr<Canvas>(new Canvas(0, 0, 1, 1));
+     return std::shared_ptr<Canvas>(new Canvas(l, t, r - l, b - t));
+ }
+ 
+@@ -553,7 +612,18 @@ void Canvas::strokePath(const Path& path, const StrokeData& strokeData, const Tr
+     plutovg_canvas_set_line_cap(m_canvas, static_cast<plutovg_line_cap_t>(strokeData.lineCap()));
+     plutovg_canvas_set_line_join(m_canvas, static_cast<plutovg_line_join_t>(strokeData.lineJoin()));
+     plutovg_canvas_set_dash_offset(m_canvas, strokeData.dashOffset());
+-    plutovg_canvas_set_dash_array(m_canvas, strokeData.dashArray().data(), strokeData.dashArray().size());
++    // Draws a solid line instead of an extreme number of dashes
++    constexpr float kMaxDashes = 100000.f;
++    float dashLength = 0.f;
++    for(auto dash : strokeData.dashArray())
++        dashLength += dash;
++    auto dashes = strokeData.dashArray().empty() ? 0.f : plutovg_path_length(path.data()) / dashLength * strokeData.dashArray().size();
++    if(dashes < kMaxDashes) {
++        plutovg_canvas_set_dash_array(m_canvas, strokeData.dashArray().data(), strokeData.dashArray().size());
++    } else {
++        plutovg_canvas_set_dash_array(m_canvas, nullptr, 0);
++    }
++
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+     plutovg_canvas_stroke_path(m_canvas, path.data());
+ }
+@@ -564,8 +634,10 @@ void Canvas::fillText(const std::u32string_view& text, const Font& font, const P
+     plutovg_canvas_transform(m_canvas, &transform.matrix());
+     plutovg_canvas_set_fill_rule(m_canvas, PLUTOVG_FILL_RULE_NON_ZERO);
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+-    plutovg_canvas_set_font(m_canvas, font.face().get(), font.size());
+-    plutovg_canvas_fill_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    forEachFontRun(text, font, [&](const std::u32string_view& run, const FontFace& face, float x) {
++        plutovg_canvas_set_font(m_canvas, face.get(), font.size());
++        plutovg_canvas_fill_text(m_canvas, run.data(), run.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x + x, origin.y);
++    });
+ }
+ 
+ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, const Font& font, const Point& origin, const Transform& transform)
+@@ -579,8 +651,10 @@ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, cons
+     plutovg_canvas_set_dash_offset(m_canvas, 0.f);
+     plutovg_canvas_set_dash_array(m_canvas, nullptr, 0);
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+-    plutovg_canvas_set_font(m_canvas, font.face().get(), font.size());
+-    plutovg_canvas_stroke_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    forEachFontRun(text, font, [&](const std::u32string_view& run, const FontFace& face, float x) {
++        plutovg_canvas_set_font(m_canvas, face.get(), font.size());
++        plutovg_canvas_stroke_text(m_canvas, run.data(), run.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x + x, origin.y);
++    });
+ }
+ 
+ void Canvas::clipPath(const Path& path, FillRule clipRule, const Transform& transform)
+@@ -682,8 +756,16 @@ Canvas::Canvas(const Bitmap& bitmap)
+ {
+ }
+ 
++static plutovg_surface_t* createSurface(int width, int height)
++{
++    auto surface = plutovg_surface_create(width, height);
++    if(surface == nullptr)
++        throw std::bad_alloc();
++    return surface;
++}
++
+ Canvas::Canvas(int x, int y, int width, int height)
+-    : m_surface(plutovg_surface_create(width, height))
++    : m_surface(createSurface(width, height))
+     , m_canvas(plutovg_canvas_create(m_surface))
+     , m_translation({1, 0, 0, 1, -static_cast<float>(x), -static_cast<float>(y)})
+     , m_x(x), m_y(y)
+diff --git a/source/lunasvg.cpp b/source/lunasvg.cpp
+index 0a4399f..9efcd16 100644
+--- a/source/lunasvg.cpp
++++ b/source/lunasvg.cpp
+@@ -501,7 +501,10 @@ Bitmap Document::renderToBitmap(int width, int height, uint32_t backgroundColor)
+     Matrix matrix(xScale, 0, 0, yScale, 0, 0);
+     Bitmap bitmap(width, height);
+     if(backgroundColor) bitmap.clear(backgroundColor);
++    SVGRenderState::startRendering();
+     render(bitmap, matrix);
++    if(SVGRenderState::isAborted())
++        return Bitmap();
+     return bitmap;
+ }
+ 
+diff --git a/source/svgelement.cpp b/source/svgelement.cpp
+index 942ce97..8c90183 100644
+--- a/source/svgelement.cpp
++++ b/source/svgelement.cpp
+@@ -434,6 +434,7 @@ void SVGElement::cloneChildren(SVGElement* parentElement) const
+ 
+ std::unique_ptr<SVGNode> SVGElement::clone(bool deep) const
+ {
++    rootElement()->addClonedElement();
+     auto element = SVGElement::create(document(), m_id);
+     element->setAttributes(m_attributes);
+     if(deep) { cloneChildren(element.get()); }
+@@ -482,6 +483,8 @@ void SVGElement::layout(SVGLayoutState& state)
+ void SVGElement::renderChildren(SVGRenderState& state) const
+ {
+     for(const auto& child : m_children) {
++        if(SVGRenderState::isAborted())
++            return;
+         if(auto element = toSVGElement(child)) {
+             element->render(state);
+         }
+@@ -819,8 +822,15 @@ std::unique_ptr<SVGElement> SVGUseElement::cloneTargetElement(SVGElement* target
+     if(targetElement == this || isDisallowedElement(targetElement))
+         return nullptr;
+     const auto& idAttr = targetElement->getAttribute(PropertyID::Id);
++    constexpr int kMaxDepth = 256;
++    constexpr int kMaxClonedElements = 500000;
++    int depth = 0;
++    if(rootElement()->clonedElements() > kMaxClonedElements)
++        return nullptr;
+     auto parent = parentElement();
+     while(parent) {
++        if(++depth > kMaxDepth)
++            return nullptr;
+         auto attribute = parent->findAttribute(PropertyID::Id);
+         if(attribute && idAttr == attribute->value())
+             return nullptr;
+@@ -832,6 +842,7 @@ std::unique_ptr<SVGElement> SVGUseElement::cloneTargetElement(SVGElement* target
+         tagId = ElementID::Svg;
+     }
+ 
++    rootElement()->addClonedElement();
+     auto newElement = SVGElement::create(document(), tagId);
+     newElement->setAttributes(targetElement->attributes());
+     if(newElement->id() == ElementID::Svg) {
+@@ -905,10 +916,16 @@ static Bitmap loadImageResource(const std::string& href)
+         if(index == std::string_view::npos)
+             return Bitmap();
+         input.remove_prefix(index + 1);
++        while(!input.empty() && (input.front() == ' ' || input.front() == '\t' || input.front() == '\r' || input.front() == '\n'))
++            input.remove_prefix(1);
++        // Only PNG and JPEG, so that the less common decoders are not reachable
++        if(input.compare(0, 8, "iVBORw0K") != 0 && input.compare(0, 4, "/9j/") != 0)
++            return Bitmap();
+         return plutovg_surface_load_from_image_base64(input.data(), input.length());
+     }
+ 
+-    return plutovg_surface_load_from_image_file(href.data());
++    // Never open files or network shares named in the document
++    return Bitmap();
+ }
+ 
+ void SVGImageElement::parseAttribute(PropertyID id, const std::string& value)
+diff --git a/source/svgelement.h b/source/svgelement.h
+index 7a9c6b1..2fee132 100644
+--- a/source/svgelement.h
++++ b/source/svgelement.h
+@@ -352,7 +352,11 @@ public:
+ 
+     void forceLayout();
+ 
++    int clonedElements() const { return m_clonedElements; }
++    void addClonedElement() { ++m_clonedElements; }
++
+ private:
++    int m_clonedElements{0};
+     std::map<std::string, SVGElement*, std::less<>> m_idCache;
+     float m_intrinsicWidth{-1.f};
+     float m_intrinsicHeight{-1.f};
+diff --git a/source/svgparser.cpp b/source/svgparser.cpp
+index 399fc9b..30d328f 100644
+--- a/source/svgparser.cpp
++++ b/source/svgparser.cpp
+@@ -714,6 +714,7 @@ bool Document::parse(const char* data, size_t length)
+     std::string styleSheet;
+     SVGElement* currentElement = nullptr;
+     int ignoring = 0;
++    int depth = 0;
+     auto handleText = [&](const std::string_view& text, bool in_cdata) {
+         if(text.empty() || currentElement == nullptr || ignoring > 0)
+             return;
+@@ -813,6 +814,7 @@ bool Document::parse(const char* data, size_t length)
+                 if(id != currentElement->id())
+                     return false;
+                 currentElement = currentElement->parentElement();
++                --depth;
+             } else {
+                 --ignoring;
+             }
+@@ -881,8 +883,13 @@ bool Document::parse(const char* data, size_t length)
+         }
+ 
+         if(skipDelimiter(input, '>')) {
+-            if(element != nullptr)
++            if(element != nullptr) {
++                // The tree is processed recursively
++                constexpr int kMaxDepth = 256;
++                if(++depth > kMaxDepth)
++                    return false;
+                 currentElement = element;
++            }
+             continue;
+         }
+ 
+diff --git a/source/svgrenderstate.cpp b/source/svgrenderstate.cpp
+index 550d389..22cc3bf 100644
+--- a/source/svgrenderstate.cpp
++++ b/source/svgrenderstate.cpp
+@@ -1,5 +1,7 @@
+ #include "svgrenderstate.h"
+ 
++#include <chrono>
++
+ namespace lunasvg {
+ 
+ SVGBlendInfo::SVGBlendInfo(const SVGElement* element)
+@@ -14,8 +16,22 @@ bool SVGBlendInfo::requiresCompositing(SVGRenderMode mode) const
+     return (m_clipper && m_clipper->requiresMasking()) || (mode == SVGRenderMode::Painting && (m_masker || m_opacity < 1.f));
+ }
+ 
++static thread_local std::chrono::steady_clock::time_point renderDeadline = std::chrono::steady_clock::time_point::max();
++
++void SVGRenderState::startRendering()
++{
++    renderDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
++}
++
++bool SVGRenderState::isAborted()
++{
++    return std::chrono::steady_clock::now() > renderDeadline;
++}
++
+ bool SVGRenderState::hasCycleReference(const SVGElement* element) const
+ {
++    if(isAborted())
++        return true;
+     auto current = this;
+     do {
+         if(element == current->element())
+@@ -29,6 +45,15 @@ void SVGRenderState::beginGroup(const SVGBlendInfo& blendInfo)
+ {
+     auto requiresCompositing = blendInfo.requiresCompositing(m_mode);
+     if(requiresCompositing) {
++        // Each layer can be as large as the whole image
++        constexpr int kMaxLayers = 32;
++        int layers = 0;
++        for(const SVGRenderState* current = this; current && current->m_parent; current = current->m_parent) {
++            if(current->m_canvas != current->m_parent->m_canvas && ++layers > kMaxLayers) {
++                renderDeadline = std::chrono::steady_clock::time_point::min();
++                break;
++            }
++        }
+         auto boundingBox = m_currentTransform.mapRect(m_element->paintBoundingBox());
+         boundingBox.intersect(m_canvas->extents());
+         m_canvas = Canvas::create(boundingBox);
+diff --git a/source/svgrenderstate.h b/source/svgrenderstate.h
+index 1e0d434..3acf5df 100644
+--- a/source/svgrenderstate.h
++++ b/source/svgrenderstate.h
+@@ -53,6 +53,10 @@ public:
+ 
+     bool hasCycleReference(const SVGElement* element) const;
+ 
++    // Rendering is aborted when it takes too long or needs too much memory
++    static void startRendering();
++    static bool isAborted();
++
+     void beginGroup(const SVGBlendInfo& blendInfo);
+     void endGroup(const SVGBlendInfo& blendInfo);
+ 

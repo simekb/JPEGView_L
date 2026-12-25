@@ -197,7 +197,8 @@ public:
 	CKeyMap* GetKeyMap() { return m_pKeyMap; }
 	CPoint GetDIBOffset() { return m_DIBOffsets; }
 	double GetZoomMultiplier(CJPEGImage* pImage, const CRect& clientRect);
-	Helpers::EAutoZoomMode GetAutoZoomMode() { return m_bFullScreenMode ? m_eAutoZoomModeFullscreen : m_eAutoZoomModeWindowed; }
+	Helpers::EAutoZoomMode GetAutoZoomMode(); // for the current image
+	Helpers::EAutoZoomMode GetSelectedAutoZoomMode() { return m_bFullScreenMode ? m_eAutoZoomModeFullscreen : m_eAutoZoomModeWindowed; }
 	CPoint GetOffsets() { return m_offsets; }
 	CImageProcessingParams* GetImageProcessingParams() { return m_pImageProcParams; }
 	EProcessingFlags CreateDefaultProcessingFlags(bool bKeepParams = false);

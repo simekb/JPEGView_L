@@ -1754,7 +1754,7 @@ HMENU CMainDlg::CreateCommandMenu(bool bTranslate) {
 	if (m_bAlwaysOnTop) ::CheckMenuItem(hMenuZoom, IDM_ALWAYS_ON_TOP, MF_CHECKED);
 	if (IsAdjustWindowToImage() && IsImageExactlyFittingWindow()) ::CheckMenuItem(hMenuZoom, IDM_FIT_WINDOW_TO_IMAGE, MF_CHECKED);
 	HMENU hMenuAutoZoomMode = ::GetSubMenu(hMenuTrackPopup, SUBMENU_POS_AUTOZOOMMODE);
-	::CheckMenuItem(hMenuAutoZoomMode, GetAutoZoomMode() * 10 + IDM_AUTO_ZOOM_NONE, MF_CHECKED);
+	::CheckMenuItem(hMenuAutoZoomMode, GetSelectedAutoZoomMode() * 10 + IDM_AUTO_ZOOM_NONE, MF_CHECKED);
 	HMENU hMenuSettings = ::GetSubMenu(hMenuTrackPopup, SUBMENU_POS_SETTINGS);
 	HMENU hMenuModDate = ::GetSubMenu(hMenuTrackPopup, SUBMENU_POS_MODDATE);
 	HMENU hMenuUserCommands = ::GetSubMenu(hMenuTrackPopup, SUBMENU_POS_USER_COMMANDS);
@@ -1891,6 +1891,15 @@ void CMainDlg::SearchCommand() {
 	if (nCommand > 0) {
 		ExecuteCommand(nCommand);
 	}
+}
+
+Helpers::EAutoZoomMode CMainDlg::GetAutoZoomMode() {
+	Helpers::EAutoZoomMode eMode = GetSelectedAutoZoomMode();
+	// An SVG image has no original size in pixels, it is drawn much larger to be sharp
+	if (eMode == Helpers::ZM_None && m_pCurrentImage != NULL && m_pCurrentImage->GetImageFormat() == IF_SVG) {
+		return Helpers::ZM_FitToScreenNoZoom;
+	}
+	return eMode;
 }
 
 void CMainDlg::ShowSettings() {
@@ -4531,7 +4540,7 @@ void CMainDlg::SaveParameters() {
 
 	EProcessingFlags eFlags = CreateDefaultProcessingFlags(m_bKeepParams);
 	CString sText = HelpersGUI::GetINIFileSaveConfirmationText(*m_pImageProcParams, eFlags,
-		m_pFileList->GetNavigationMode(), m_pFileList->GetSorting(), m_pFileList->IsSortedAscending(), GetAutoZoomMode(), m_pNavPanelCtl->IsActive(),
+		m_pFileList->GetNavigationMode(), m_pFileList->GetSorting(), m_pFileList->IsSortedAscending(), GetSelectedAutoZoomMode(), m_pNavPanelCtl->IsActive(),
 		m_bShowFileName, m_pEXIFDisplayCtl->IsActive(), m_eTransitionEffect);
 
 	if (IDYES == this->MessageBox(sText, CNLS::GetString(_T("Confirm save default parameters")), MB_YESNO | MB_ICONQUESTION)) {

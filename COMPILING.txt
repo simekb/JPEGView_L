@@ -19,7 +19,7 @@ Building
 
 2. Build the image libraries from source, in the root folder of the repository. This takes a while the first time:
 
-     vcpkg install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets
+     vcpkg install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --overlay-ports=extras/vcpkg-ports
 
 3. Open src\JPEGView.sln and build "Release | x64", or run:
 
@@ -36,3 +36,6 @@ Updating the libraries
 
 The library versions are determined by "builtin-baseline" in vcpkg.json, which is a commit of vcpkg.
 Change it to a newer commit and repeat step 2. Dependabot proposes this change every week.
+
+extras/vcpkg-ports/lunasvg contains a patched version of the port in vcpkg. It is not updated by changing the baseline,
+see the comment in its portfile.cmake.

@@ -1,6 +1,8 @@
 
 #include "StdAfx.h"
 #include "ImageLoadThread.h"
+#include <atlfile.h>
+#include <memory>
 #include <gdiplus.h>
 #include "JPEGImage.h"
 #include "MessageDef.h"
@@ -21,6 +23,8 @@
 #include "WEBPWrapper.h"
 #include "QOIWrapper.h"
 #include "PSDWrapper.h"
+#include "DDSWrapper.h"
+#include "SVGWrapper.h"
 #include "MaxImageDef.h"
 #include "zip/zip.h"
 
@@ -76,6 +80,10 @@ static EImageFormat GetImageFormatInMemory(const unsigned char* pHeader, LPCTSTR
 		return IF_QOI;
 	} else if (pHeader[0] == '8' && pHeader[1] == 'B' && pHeader[2] == 'P' && pHeader[3] == 'S') {
 		return IF_PSD;
+	} else if (memcmp(pHeader, "DDS ", 4) == 0) {
+		return IF_DDS;
+	} else if (memcmp(pHeader, "<svg", 4) == 0) {
+		return IF_SVG;
 	} else if (pHeader[0] == 'P' && pHeader[1] == 'K' && pHeader[2] == 0x03 && pHeader[3] == 0x04) {
 		return IF_ZIP;
 	}
@@ -435,6 +443,24 @@ void CImageLoadThread::ProcessRequest(CRequestBase& request) {
 			DeleteCachedAvifDecoder();
 			DeleteCachedZip();
 			ProcessReadQOIRequest(&rq);
+			break;
+		case IF_DDS:
+			DeleteCachedGDIBitmap();
+			DeleteCachedWebpDecoder();
+			DeleteCachedPngDecoder();
+			DeleteCachedJxlDecoder();
+			DeleteCachedAvifDecoder();
+			DeleteCachedZip();
+			ProcessReadDDSRequest(&rq);
+			break;
+		case IF_SVG:
+			DeleteCachedGDIBitmap();
+			DeleteCachedWebpDecoder();
+			DeleteCachedPngDecoder();
+			DeleteCachedJxlDecoder();
+			DeleteCachedAvifDecoder();
+			DeleteCachedZip();
+			ProcessReadSVGRequest(&rq);
 			break;
 		case IF_WIC:
 			DeleteCachedGDIBitmap();
@@ -1066,6 +1092,65 @@ void CImageLoadThread::ProcessReadQOIRequest(CRequest* request) {
 	delete[] pBuffer;
 }
 
+// Reads a whole file, returns NULL in case of errors
+static std::unique_ptr<char[]> ReadFileContent(LPCTSTR sFileName, long long nMaxFileSize, size_t& nFileSize, bool& bOutOfMemory) {
+	CAtlFile file;
+	ULONGLONG nSize = 0;
+	if (FAILED(file.Create(sFileName, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING)) || FAILED(file.GetSize(nSize))) {
+		return nullptr;
+	}
+	std::unique_ptr<char[]> pBuffer;
+	if (nSize <= (ULONGLONG)nMaxFileSize) {
+		pBuffer.reset(new(std::nothrow) char[(size_t)nSize]);
+	}
+	if (pBuffer == nullptr) {
+		bOutOfMemory = true;
+		return nullptr;
+	}
+	nFileSize = (size_t)nSize;
+	return SUCCEEDED(file.Read(pBuffer.get(), (DWORD)nSize)) ? std::move(pBuffer) : nullptr;
+}
+
+void CImageLoadThread::ProcessReadDDSRequest(CRequest* request) {
+	try {
+		size_t nFileSize;
+		std::unique_ptr<char[]> pBuffer = ReadFileContent(request->FileName, MAX_DDS_FILE_SIZE, nFileSize, request->OutOfMemory);
+		if (pBuffer == nullptr) {
+			return;
+		}
+		int nWidth, nHeight, nFrameCount;
+		void* pPixelData = DdsReader::ReadImage(nWidth, nHeight, request->FrameIndex, nFrameCount, request->OutOfMemory, pBuffer.get(), nFileSize);
+		if (pPixelData != NULL) {
+			Helpers::BlendAlpha((uint32*)pPixelData, nWidth, nHeight, request->ProcessParams.TransparencyMode);
+			request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, NULL, 4, 0, IF_DDS, false, request->FrameIndex, nFrameCount, 0);
+		}
+	} catch (...) {
+		delete request->Image;
+		request->Image = NULL;
+		request->ExceptionError = true;
+	}
+}
+
+void CImageLoadThread::ProcessReadSVGRequest(CRequest* request) {
+	try {
+		size_t nFileSize;
+		std::unique_ptr<char[]> pBuffer = ReadFileContent(request->FileName, MAX_SVG_FILE_SIZE, nFileSize, request->OutOfMemory);
+		if (pBuffer == nullptr) {
+			return;
+		}
+		int nWidth, nHeight;
+		void* pPixelData = SvgReader::ReadImage(nWidth, nHeight, request->OutOfMemory, pBuffer.get(), nFileSize);
+		if (pPixelData != NULL) {
+			Helpers::BlendAlpha((uint32*)pPixelData, nWidth, nHeight, request->ProcessParams.TransparencyMode, SvgReader::CHECKER_SCALE);
+			request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, NULL, 4, 0, IF_SVG, false, 0, 1, 0);
+		}
+	} catch (...) {
+		delete request->Image;
+		request->Image = NULL;
+		request->ExceptionError = true;
+	}
+}
+
 void CImageLoadThread::ProcessReadRAWRequest(CRequest * request) {
 	bool bOutOfMemory = false;
 	try {
@@ -1403,7 +1488,8 @@ Note on "request->FrameIndex":
 			unsigned char header[16] = { 0 };
 			memcpy(header, pBuffer, (size_t)std::min<uint64_t>(16, nFileSize));
 
-			switch (GetImageFormatInMemory(header, z.name)) {
+			const EImageFormat eFormat = GetImageFormatInMemory(header, z.name);
+			switch (eFormat) {
 				case IF_JXL:
 					{
 						int nWidth, nHeight, nBPP, nFrameCount, nFrameTimeMs;
@@ -1506,6 +1592,24 @@ Note on "request->FrameIndex":
 								Helpers::BlendAlpha((uint32*)pPixelData, nWidth, nHeight, request->ProcessParams.TransparencyMode);
 							}
 							request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, NULL, nBPP, 0, IF_QOI, EXTRA_MANGA_PARAMS);
+							if (request->Image) bSuccess = true;
+						}
+					}
+					break;
+				case IF_DDS:
+				case IF_SVG:
+					{
+						int nWidth, nHeight, nFrameCount;
+						void* pPixelData = NULL;
+						if (eFormat == IF_DDS) {
+							pPixelData = DdsReader::ReadImage(nWidth, nHeight, nFrameIndexFixed, nFrameCount, request->OutOfMemory, pBuffer, nFileSize);
+						} else if (nFileSize <= MAX_SVG_FILE_SIZE) {
+							pPixelData = SvgReader::ReadImage(nWidth, nHeight, request->OutOfMemory, pBuffer, nFileSize);
+						}
+						if (pPixelData != NULL) {
+							Helpers::BlendAlpha((uint32*)pPixelData, nWidth, nHeight, request->ProcessParams.TransparencyMode,
+								eFormat == IF_SVG ? SvgReader::CHECKER_SCALE : 1);
+							request->Image = new CJPEGImage(nWidth, nHeight, pPixelData, NULL, 4, 0, eFormat, EXTRA_MANGA_PARAMS);
 							if (request->Image) bSuccess = true;
 						}
 					}

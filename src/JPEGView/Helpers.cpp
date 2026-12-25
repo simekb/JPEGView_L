@@ -918,6 +918,10 @@ EImageFormat GetImageFormat(LPCTSTR sFileName) {
 			return IF_QOI;
 		} else if (_tcsicmp(sEnding, _T("PSD")) == 0) {
 			return IF_PSD;
+		} else if (_tcsicmp(sEnding, _T("DDS")) == 0) {
+			return IF_DDS;
+		} else if (_tcsicmp(sEnding, _T("SVG")) == 0) {
+			return IF_SVG;
 		} else if (IsInFileEndingList(CSettingsProvider::This().FilesProcessedByWIC(), sEnding)) {
 			return IF_WIC;
 		} else if (IsInFileEndingList(CSettingsProvider::This().FileEndingsRAW(), sEnding)) {
@@ -1196,7 +1200,7 @@ bool StillEnoughFree() {
 }
 
 // Based on: https://github.com/sdneon/jpegview.git
-	void BlendAlpha(uint32* pImage32, int nWidth, int nHeight, Helpers::ETransparencyMode nTransparencyMode)
+	void BlendAlpha(uint32* pImage32, int nWidth, int nHeight, Helpers::ETransparencyMode nTransparencyMode, int nCheckerScale)
 	{
 		COLORREF nTransparency = CSettingsProvider::This().ColorTransparency();
 		if (nTransparencyMode != Helpers::TP_CHECKERBOARD) {
@@ -1210,7 +1214,7 @@ bool StillEnoughFree() {
 		} else {
 			for (int y = 0; y < nHeight; ++y) {
 				for (int x = 0; x < nWidth; ++x) {
-					*pImage32 = AlphaBlendBackground(*pImage32, nTransparency, true, x, y);
+					*pImage32 = AlphaBlendBackground(*pImage32, nTransparency, true, x / nCheckerScale, y / nCheckerScale);
 					pImage32++;
 				}
 			}

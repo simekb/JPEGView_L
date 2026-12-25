@@ -118,7 +118,8 @@ namespace Helpers {
 
 	// Based on: https://github.com/sdneon/jpegview.git
 	// COLORREF is 0x00bbggrr. 0xFF00000 signals we don't use an override color
-	void BlendAlpha(uint32* pImage32, int nWidth, int nHeight, Helpers::ETransparencyMode TransparencyMode);
+	// nCheckerScale: enlarges the squares of the checkerboard, for images which are always shown reduced
+	void BlendAlpha(uint32* pImage32, int nWidth, int nHeight, Helpers::ETransparencyMode TransparencyMode, int nCheckerScale = 1);
 
 	// pixel is ARGB, backgroundColor is BGR. Returns ARGB
 	// [GF] Note: PsdReader::ReadImage() still calls this directly for "blending the K channel in CMYK images".

@@ -18,6 +18,18 @@ fr[0].save(o+'anim.webp',save_all=True,append_images=fr[1:],duration=200,loop=0,
 a=np.array(i)
 row=lambda ch:a[:,:,ch].tobytes()
 open(o+'test.psd','wb').write(b'8BPS'+struct.pack('>H6xHIIHH',1,3,120,160,8,3)+struct.pack('>IIIH',0,0,0,0)+row(0)+row(1)+row(2))
+open(o+'test.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#4682b4"/><circle cx="80" cy="60" r="38" fill="gold"/></svg>\n')
+# BC1 with the same two colors in each block
+def bc1(m):
+    b=b''
+    for y in range(0,120,4):
+        for x in range(0,160,4):
+            bits=0
+            for k in range(16): bits|=(0 if m[y+k//4,x+k%4] else 1)<<(2*k)
+            b+=struct.pack('<HHI',0xfea0,0x4416,bits)
+    return b
+b=bc1(np.array(i)[:,:,0]>200)
+open(o+'test.dds','wb').write(b'DDS '+struct.pack('<7I44x',124,0x81007,120,160,len(b),0,0)+struct.pack('<2I4s5I',32,4,b'DXT1',0,0,0,0,0)+struct.pack('<5I',0x1000,0,0,0,0)+b)
 b=open(o+'test.png','rb').read()
 with zipfile.ZipFile(o+'test.cbz','w') as z: z.writestr('page1.png',b)
 with py7zr.SevenZipFile(o+'test.cb7','w') as z: z.writestr(b,'page1.png')

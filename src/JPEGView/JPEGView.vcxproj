@@ -227,6 +227,10 @@
     <ClCompile Include="PrintImage.cpp" />
     <ClCompile Include="ProcessingThreadPool.cpp" />
     <ClCompile Include="PSDWrapper.cpp" />
+    <ClCompile Include="SVGWrapper.cpp" />
+    <ClCompile Include="DDSWrapper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="QOIWrapper.cpp" />
     <ClCompile Include="RAWWrapper.cpp" />
     <ClCompile Include="ReaderBMP.cpp" />
@@ -329,6 +333,8 @@
     <ClInclude Include="ProcessingThreadPool.h" />
     <ClInclude Include="ProcessParams.h" />
     <ClInclude Include="PSDWrapper.h" />
+    <ClInclude Include="SVGWrapper.h" />
+    <ClInclude Include="DDSWrapper.h" />
     <ClInclude Include="QOIWrapper.h" />
     <ClInclude Include="RawMetadata.h" />
     <ClInclude Include="RAWWrapper.h" />
