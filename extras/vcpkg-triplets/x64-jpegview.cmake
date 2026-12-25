@@ -1,0 +1,11 @@
+set(VCPKG_TARGET_ARCHITECTURE x64)
+set(VCPKG_CRT_LINKAGE static)
+set(VCPKG_LIBRARY_LINKAGE static)
+
+# bit7z loads 7-Zip at runtime, so this one has to be a DLL
+if(PORT STREQUAL "7zip")
+	set(VCPKG_LIBRARY_LINKAGE dynamic)
+endif()
+
+# Remove this line to be able to link the Debug configuration. It doubles the build time.
+set(VCPKG_BUILD_TYPE release)

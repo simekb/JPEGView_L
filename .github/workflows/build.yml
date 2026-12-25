@@ -11,22 +11,46 @@ permissions:
 jobs:
   build:
     # Pinned: newer images ship a Visual Studio without the v143 toolset and its ATL headers
-    # Release only: the prebuilt bit7z.lib links against the release runtime
     runs-on: windows-2022
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: true
 
-      # The other submodules hold codec sources, which are not needed because the codecs are linked prebuilt
-      - name: Get WTL
-        run: git submodule update --init deps/WTL-sf
-
-      # Needed for archives and by the installer. The repository does not contain it (*.dll is ignored)
-      - name: Get 7z.dll from the runner
+      - name: Get vcpkg at the baseline of vcpkg.json
         shell: pwsh
         run: |
-          $dir = New-Item -ItemType Directory -Force src/JPEGView/bit7z/bin64
-          Copy-Item "$env:ProgramFiles/7-Zip/7z.dll" $dir -ErrorAction Stop
+          $PSNativeCommandUseErrorActionPreference = $true
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet --depth 1 origin $baseline
+          git -C $env:VCPKG_INSTALLATION_ROOT checkout --quiet --force $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+
+      - name: Restore built libraries
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'extras/vcpkg-triplets/**') }}
+          restore-keys: vcpkg-
+
+      - name: Build libraries from source
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --clean-after-build
+          exit $LASTEXITCODE
+
+      # Also after a failure, so that the libraries which were built are not built again
+      - name: Save built libraries
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}${{ job.status != 'success' && format('-partial-{0}', github.run_id) || '' }}
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -35,7 +59,7 @@ jobs:
           platform-arch: x64
           build-config: Release
 
-      - name: Open an image and take a screenshot
+      - name: Open images of all formats
         shell: pwsh
         run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke
 

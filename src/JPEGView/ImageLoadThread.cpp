@@ -27,8 +27,8 @@
 using namespace Gdiplus;
 
 using namespace bit7z;
-#include "bit7z/include/bitfileextractor.hpp"
-#include "bit7z/include/bitarchivereader.hpp"
+#include <bit7z/bitfileextractor.hpp>
+#include <bit7z/bitarchivereader.hpp>
 
 // static initializers
 volatile int CImageLoadThread::m_curHandle = 0;

@@ -57,47 +57,13 @@ FOR %%F IN (CHANGELOG.txt HowToInstall.txt HowToInstall_ru.txt) DO (
 )
 
 
-REM ----------- COPY DLL FILES -----------
-REM qbnu standardized JPEGView's DLL structure which puts DLLs in either the bin (32-bit) or bin64 (64-bit) folders
+REM ----------- COPY 7-ZIP -----------
+REM the other libraries are linked statically
+SET VCPKG_INSTALLED=%PROJECT_DIR%..\..\vcpkg_installed\x64-jpegview
+echo + Copy 7z.dll ...
+copy /Y "%VCPKG_INSTALLED%\bin\7zip.dll" "%OUT_DIR_FULL_PATH%7z.dll"
+IF ERRORLEVEL 1 exit /b 1
 
-IF /I "%PROJECT_NAME%" EQU "JPEGView_VS2017" (
-	REM specifically for VS2017:  Currently, VS2017 project file is used to build the XP-version ONLY
-	REM the XP version does NOT support any of the new DLLs at this time
-	exit /b 0
-)
-
-REM all other projects files get DLLs...
-call :COPY_DLLS bit7z
-call :COPY_DLLS lcms2
-call :COPY_DLLS libavif
-call :COPY_DLLS libheif
-call :COPY_DLLS libjxl
-call :COPY_DLLS libraw
-
-exit /b 0
-
-
-
-
-REM ================================================================================
-
-:COPY_DLLS
-
-setlocal
-
-SET DEP_NAME=%~1
-
-REM set default as 32-bit version
-SET SRC_DIR=%PROJECT_DIR%%DEP_NAME%\bin
-IF /I "%PLATFORM_ARCHITECTURE%" EQU "64" (
-	REM append "64" to the 32-bit version path
-	SET SRC_DIR=%SRC_DIR%%PLATFORM_ARCHITECTURE%
-)
-
-echo + XCopy %PLATFORM_ARCHITECTURE%-bit DLLs for "%DEP_NAME%" if needed ...
-xcopy "%SRC_DIR%\*.dll" "%OUT_DIR_FULL_PATH%" /Y /D
-echo ~ ErrorLevel: %ErrorLevel%
-
+echo + Collect library licenses ...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0collect-licenses.ps1" -Installed "%VCPKG_INSTALLED%" -OutFile "%OUT_DIR_FULL_PATH%THIRD-PARTY-LICENSES.txt"
 exit /b %ErrorLevel%
-
-REM ================================================================================

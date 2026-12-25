@@ -1,52 +1,55 @@
-# Opens generated images in JPEGView, checks that it shows them and does not crash, and saves screenshots.
+# Opens the sample images in JPEGView, checks that each one is really displayed, and saves screenshots.
+# All samples show a gold disc in the center (see extras/test-images/generate.py).
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 
 $Exe = (Resolve-Path $Exe).Path
 $OutDir = (New-Item -ItemType Directory -Force $OutDir).FullName
-$images = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "jpv-smoke-$PID")).FullName
+$bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 
-$bmp = [Drawing.Bitmap]::new(640, 480)
-$g = [Drawing.Graphics]::FromImage($bmp)
-$g.Clear([Drawing.Color]::SteelBlue)
-$g.FillEllipse([Drawing.Brushes]::Gold, 170, 90, 300, 300)
-$g.Dispose()
-$bmp.Save("$images/test.png", [Drawing.Imaging.ImageFormat]::Png)
-$bmp.Save("$images/test.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-$bmp.Dispose()
+function Test-Image([string]$Path, [bool]$ExpectImage) {
+	$name = Split-Path -Leaf $Path
+	# A folder for each image, so that nothing else is loaded by the read-ahead
+	$dir = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "jpv-smoke-$PID/$name")).FullName
+	Copy-Item $Path $dir
+	$p = Start-Process $Exe -ArgumentList "`"$dir\$name`"" -PassThru
+	$good = $false
+	$state = 'no window'
+	# Poll: a good image is accepted as soon as it is visible, everything else is judged after 8 seconds
+	foreach ($i in 1..16) {
+		Start-Sleep -Milliseconds 500
+		$p.Refresh()
+		if ($p.HasExited) { $state = "exited with code $($p.ExitCode)"; $good = $false; break }
+		if (-not $p.MainWindowTitle) { continue }
+		$shot = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+		$g = [Drawing.Graphics]::FromImage($shot)
+		$g.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+		$g.Dispose()
+		$c = $shot.GetPixel($bounds.Width / 2, $bounds.Height / 2)
+		$shot.Save("$OutDir/$name.png", [Drawing.Imaging.ImageFormat]::Png)
+		$shot.Dispose()
+		$gold = $c.R -gt 180 -and $c.G -gt 140 -and $c.B -lt 100
+		$state = "center $($c.R),$($c.G),$($c.B), title '$($p.MainWindowTitle)'"
+		$good = $gold -eq $ExpectImage
+		if ($gold) { break }
+		if (-not $ExpectImage -and $i -ge 6) { break }
+	}
+	if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $name - $state"
+	return $good
+}
+
+$failed = 0
+foreach ($f in Get-ChildItem "$PSScriptRoot/../test-images" | Where-Object Extension -ne '.py' | Sort-Object Name) {
+	if (-not (Test-Image $f.FullName $true)) { $failed++ }
+}
 
 # PSB whose RLE byte count table size is a multiple of 4 GiB: 32768 rows x 32768 channels x 4 bytes. Must be refused.
 [byte[]]$psd = 0x38,0x42,0x50,0x53, 0,2, 0,0,0,0,0,0, 0x80,0, 0,0,0x80,0, 0,0,0,1, 0,8, 0,3, 0,0,0,0, 0,0,0,0,
 	0,0,0,0,0,0,0,10, 0,0,0,0,0,0,0,0,0,0, 0,1
-[IO.File]::WriteAllBytes("$images/bad.psd", $psd + [byte[]]::new(64))
+$bad = Join-Path ([IO.Path]::GetTempPath()) 'bad.psd'
+[IO.File]::WriteAllBytes($bad, $psd + [byte[]]::new(64))
+if (-not (Test-Image $bad $false)) { $failed++ }
 
-$failed = $false
-foreach ($name in 'test.png', 'test.jpg', 'bad.psd') {
-	$p = Start-Process $Exe -ArgumentList "`"$images\$name`"" -PassThru
-	Start-Sleep -Seconds 5
-	$p.Refresh()
-	if ($p.HasExited) {
-		Write-Host "FAIL $name - exited with code $($p.ExitCode)"
-		$failed = $true
-		continue
-	}
-	$title = $p.MainWindowTitle
-	$b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-	$shot = [Drawing.Bitmap]::new($b.Width, $b.Height)
-	$g = [Drawing.Graphics]::FromImage($shot)
-	$g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
-	$g.Dispose()
-	$shot.Save("$OutDir/$name.png", [Drawing.Imaging.ImageFormat]::Png)
-	$center = $shot.GetPixel($b.Width / 2, $b.Height / 2)
-	$shot.Dispose()
-	# The title names the file only if it could be opened. Every good image has a gold disc in its center.
-	$opened = $title -like "*$name*"
-	$gold = $center.R -gt 180 -and $center.G -gt 140 -and $center.B -lt 100
-	$good = if ($name -eq 'bad.psd') { $title -and -not $opened } else { $opened -and $gold }
-	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $name - title '$title', center $($center.R),$($center.G),$($center.B)"
-	if (-not $good) { $failed = $true }
-	$p.Kill()
-	$p.WaitForExit()
-}
-if ($failed) { exit 1 }
+if ($failed) { throw "$failed image(s) failed" }

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "jpegview",
+  "version-string": "0",
+  "builtin-baseline": "93b43bed9b476f9a4d0b49137cb3f419073f2dfe",
+  "dependencies": [
+    "7zip",
+    "bit7z",
+    "lcms",
+    { "name": "libavif", "features": ["dav1d"] },
+    { "name": "libheif", "default-features": false, "features": ["libde265"] },
+    { "name": "libjpeg-turbo", "features": ["turbojpeg"] },
+    "libjxl",
+    { "name": "libpng", "features": ["apng"] },
+    "libraw",
+    "libwebp",
+    "qoi"
+  ]
+}

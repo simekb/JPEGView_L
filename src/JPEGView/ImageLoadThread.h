@@ -6,7 +6,7 @@
 #include <gdiplus.h>
 #include <vector>
 #include <map>
-#include "bit7z/include/bittypes.hpp"
+#include <bit7z/bittypes.hpp>
 
 class CJPEGImage;
 class ZipEntry

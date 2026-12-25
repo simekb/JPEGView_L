@@ -10,8 +10,10 @@ Misc scripts used for JPEGView maintenance.
 
 Manifests for public Software Repositories
 
-## third_party
+## test-images
 
-All third-party sources and libraries which are used to build the binaries contained in the JPEGView source tree.
+One small sample per format, opened by `scripts/smoke-test.ps1` after each build.
 
-They are NOT required to build JPEGView, unless you'd like to build entirely from scratch.
+## vcpkg-triplets
+
+How vcpkg builds the libraries listed in `vcpkg.json`: from source and linked statically.

@@ -1,7 +1,7 @@
 
 #include "stdafx.h"
 #include "TJPEGWrapper.h"
-#include "libjpeg-turbo\include\turbojpeg.h"
+#include <turbojpeg.h>
 #include "MaxImageDef.h"
 #include "ICCProfileTransform.h"
 
