@@ -199,32 +199,9 @@
 				<ComponentRef Id="NavPanel.png"/>
 			</Feature>
 
-			<!-- "optional" DLLs which add support for dynamically linked formats -->
-			<!-- while JPEGView runs fine without the DLLs,
-				it has code which assumes these DLLs exist,
-				so strange behaviors may occur if they're not installed
-			-->
-			<Feature Id="FeatureJXL" Title="JPEG XL Support">
-				<ComponentRef Id="brotlicommonDLL"/>
-				<ComponentRef Id="brotlidecDLL"/>
-				<ComponentRef Id="jxl_decDLL"/>
-				<ComponentRef Id="jxl_threadsDLL"/>
-			</Feature>
-			<Feature Id="FeatureHEIF" Title="HEIF/HEIC/AVIF Support">
-				<ComponentRef Id="dav1dDLL"/>
-				<ComponentRef Id="libde265DLL"/>
-				<ComponentRef Id="heifDLL"/>
-				<ComponentRef Id="avifDLL"/>
-			</Feature>
+			<!-- optional DLLs, JPEGView runs without them -->
 			<Feature Id="FeatureCBZ" Title="Manga Support (CBZ, CB7)">
 				<ComponentRef Id="sevenZipDLL"/>
-			</Feature>
-			<!-- dcraw is compiled into JPEGView, but doesn't support the latest (modern) camera formats -->
-			<Feature Id="FeatureRAW" Title="Camera RAW Files Support (modern cameras)">
-				<ComponentRef Id="rawDLL"/>
-			</Feature>
-			<Feature Id="FeatureLCMS" Title="ICC Profile Support (WebP, JPEG XL, HEIF/HEIC/AVIF)">
-				<ComponentRef Id="lcmsDLL"/>
 			</Feature>
 
 			<Feature Id="FeatureWIC" Title="WIC Support">
@@ -243,6 +220,7 @@
 			</Feature>
 			<Feature Id="Docs" Title="Documentation">
 				<ComponentRef Id="CHANGELOG.txt"/>
+				<ComponentRef Id="ThirdPartyLicenses" />
 				<ComponentRef Id="LICENSE.txt"/>
 				<ComponentRef Id="HowToInstall.txt"/>
 				<ComponentRef Id="HowToInstall_ru.txt"/>
