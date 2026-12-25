@@ -38,13 +38,14 @@ foreach ($name in 'test.png', 'test.jpg', 'bad.psd') {
 	$g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
 	$g.Dispose()
 	$shot.Save("$OutDir/$name.png", [Drawing.Imaging.ImageFormat]::Png)
+	$center = $shot.GetPixel($b.Width / 2, $b.Height / 2)
 	$shot.Dispose()
-	if ($title -notlike "*$name*") {
-		Write-Host "FAIL $name - window title is '$title'"
-		$failed = $true
-	} else {
-		Write-Host "ok   $name - '$title'"
-	}
+	# The title names the file only if it could be opened. Every good image has a gold disc in its center.
+	$opened = $title -like "*$name*"
+	$gold = $center.R -gt 180 -and $center.G -gt 140 -and $center.B -lt 100
+	$good = if ($name -eq 'bad.psd') { $title -and -not $opened } else { $opened -and $gold }
+	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $name - title '$title', center $($center.R),$($center.G),$($center.B)"
+	if (-not $good) { $failed = $true }
 	$p.Kill()
 	$p.WaitForExit()
 }
