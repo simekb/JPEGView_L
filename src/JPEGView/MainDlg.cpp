@@ -10,6 +10,7 @@
 
 #include "MainDlg.h"
 #include "CommandSearchDlg.h"
+#include "SettingsDlg.h"
 #include "MenuPainter.h"
 #include "Theme.h"
 #include "HelpDlg.h"
@@ -1693,7 +1694,7 @@ LRESULT CMainDlg::OnContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOO
 		IDM_COPY, IDM_SAVE, IDM_PRINT, (UINT)CNavigationPanelCtl::GetDeleteCommandId(), 0,
 		IDM_AUTO_CORRECTION, IDM_ADJUST_IMAGE, IDM_ROTATE_90, IDM_SHOW_FILEINFO, 0,
 		IDM_SORT_NAME, IDM_SLIDESHOW_1, IDM_FIRST_USER_CMD, 0,
-		IDM_COMMAND_SEARCH, IDM_CONTEXT_MENU, IDM_EDIT_USER_CONFIG, 0,
+		IDM_COMMAND_SEARCH, IDM_CONTEXT_MENU, IDM_SETTINGS, 0,
 		IDM_EXIT
 	};
 	HMENU hMenu = ::CreatePopupMenu();
@@ -1857,7 +1858,8 @@ HMENU CMainDlg::CreateCommandMenu(bool bTranslate) {
 		{ IDM_AUTO_CORRECTION, IDM_ADJUST_IMAGE, _T("Adjust image"), m_pImageProcPanelCtl->IsPinned(), m_pCurrentImage != NULL },
 		{ IDM_LDC, IDM_LANDSCAPE_MODE, _T("Landscape picture enhancement mode"), m_bLandscapeMode, m_pCurrentImage != NULL },
 		{ IDM_ZOOM_400, IDM_ZOOM_MODE, _T("Zoom mode (drag mouse to zoom)"), m_bZoomModeOnLeftMouse, m_pCurrentImage != NULL },
-		{ IDM_ABOUT, IDM_COMMAND_SEARCH, _T("Search all commands..."), false, true }
+		{ IDM_ABOUT, IDM_COMMAND_SEARCH, _T("Search all commands..."), false, true },
+		{ IDM_ABOUT, IDM_SETTINGS, _T("Settings..."), false, true }
 	};
 	for (const auto& command : ADDITIONAL_COMMANDS) {
 		if (command.nCommandId == nDeleteCmd && !CSettingsProvider::This().AllowFileDeletion()) continue;
@@ -1889,6 +1891,77 @@ void CMainDlg::SearchCommand() {
 	if (nCommand > 0) {
 		ExecuteCommand(nCommand);
 	}
+}
+
+void CMainDlg::ShowSettings() {
+	if (m_pPanelMgr->IsModalPanelShown()) {
+		return;
+	}
+	MouseOn();
+	CSettingsDlg dlg(this);
+	int nCommand = (int)dlg.DoModal(m_hWnd);
+	if (nCommand > 0) {
+		ExecuteCommand(nCommand);
+	}
+}
+
+void CMainDlg::ApplySetting(LPCTSTR sKey) {
+	CSettingsProvider& sp = CSettingsProvider::This();
+	auto isKey = [sKey](LPCTSTR sName) { return _tcscmp(sKey, sName) == 0; };
+
+	if (isKey(_T("UseEmbeddedColorProfiles"))) {
+		m_bUseEmbeddedColorProfiles = sp.UseEmbeddedColorProfiles();
+		DecodeAgain();
+	} else {
+		sp.SetUseEmbeddedColorProfiles(m_bUseEmbeddedColorProfiles); // keep the state set with the command
+	}
+	if (isKey(_T("TransparencyMode"))) {
+		m_eTransparencyMode = sp.TransparencyMode();
+		DecodeAgain();
+	} else if (isKey(_T("AutoRotateEXIF")) || isKey(_T("DisplayFullSizeRAW"))) {
+		DecodeAgain();
+	} else if (isKey(_T("ShowNavPanel"))) {
+		m_pNavPanelCtl->SetActive(sp.ShowNavPanel());
+	} else if (isKey(_T("ShowBottomPanel"))) {
+		m_pImageProcPanelCtl->SetActive(sp.ShowBottomPanel());
+	} else if (isKey(_T("ShowFileName"))) {
+		m_bShowFileName = sp.ShowFileName();
+	} else if (isKey(_T("ShowFileInfo"))) {
+		m_pEXIFDisplayCtl->SetActive(sp.ShowFileInfo());
+		m_pNavPanelCtl->GetNavPanel()->GetBtnShowInfo()->SetActive(sp.ShowFileInfo());
+	} else if (isKey(_T("DeleteConfirmation"))) {
+		m_pNavPanelCtl->UpdateDeleteCommand();
+	} else if (isKey(_T("HighQualityResampling"))) {
+		m_bHQResampling = sp.HighQualityResampling();
+	} else if (isKey(_T("SlideShowTransitionEffect"))) {
+		m_eTransitionEffect = sp.SlideShowTransitionEffect();
+	} else if (isKey(_T("AutoZoomMode")) || isKey(_T("AutoZoomModeFullscreen"))) {
+		m_eAutoZoomModeWindowed = sp.AutoZoomMode();
+		m_eAutoZoomModeFullscreen = sp.AutoZoomModeFullscreen();
+		m_dZoom = -1.0;
+		m_offsets = CPoint(0, 0);
+		AdjustWindowToImage(false);
+	} else if (m_pFileList != NULL) {
+		if (isKey(_T("FileDisplayOrder")) || isKey(_T("FileSortAscending"))) {
+			m_pFileList->SetSorting(sp.Sorting(), sp.IsSortedAscending());
+		} else if (isKey(_T("FolderNavigation"))) {
+			m_pFileList->SetNavigationMode(sp.Navigation());
+		} else if (isKey(_T("WrapAroundFolder"))) {
+			m_pFileList->SetWrapAroundFolder(sp.WrapAroundFolder());
+		}
+	}
+	// The other settings are always read from the settings provider or only used at startup
+	Invalidate(FALSE);
+}
+
+void CMainDlg::DecodeAgain() {
+	if (m_pCurrentImage != NULL && m_pCurrentImage->IsClipboardImage()) {
+		return; // has no file
+	}
+	m_pJPEGProvider->NotifyNotUsed(m_pCurrentImage);
+	m_pJPEGProvider->ClearAllRequests();
+	m_pCurrentImage = NULL;
+	ReloadImage(true);
 }
 
 void CMainDlg::EnsureClientWidth(int nMinimalWidth, int nPreferredWidth) {
@@ -2907,10 +2980,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 				m_eTransparencyMode = Helpers::TP_BLEND;
 				SetToast(_T("Transparency: Blend"));
 			}
-			m_pJPEGProvider->NotifyNotUsed(m_pCurrentImage);
-			m_pJPEGProvider->ClearAllRequests();
-			m_pCurrentImage = NULL;
-			ReloadImage(true);
+			DecodeAgain();
 			break;
 		case IDM_TOGGLE_USE_EMBEDDED_COLOR_PROFILES:
 			m_bUseEmbeddedColorProfiles = !m_bUseEmbeddedColorProfiles;
@@ -2920,10 +2990,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			} else {
 				SetToast(_T("Embedded Color Profiles: used"));
 			}
-			m_pJPEGProvider->NotifyNotUsed(m_pCurrentImage);
-			m_pJPEGProvider->ClearAllRequests();
-			m_pCurrentImage = NULL;
-			ReloadImage(true);
+			DecodeAgain();
 			break;
 		case IDM_GAMMA_INC:
 		case IDM_GAMMA_DEC:
@@ -3038,6 +3105,9 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_COMMAND_SEARCH:
 			SearchCommand();
+			break;
+		case IDM_SETTINGS:
+			ShowSettings();
 			break;
 		case IDM_ADJUST_IMAGE:
 			if (!m_pImageProcPanelCtl->IsPinned()) {

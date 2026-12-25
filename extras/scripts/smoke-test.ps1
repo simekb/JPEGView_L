@@ -168,6 +168,35 @@ Send-Keys '~'
 Save-Screen 'perspective'
 Send-Keys '{ESC}'
 
+# Settings window: background color with the menu, file name with the switch
+function Get-Ini { Get-Content "$settings/JPEGView.ini" -Raw }
+Send-Keys '^,'
+Save-Screen 'settings'
+Test-That 'settings window opens' ((Get-ForegroundClass) -eq '#32770' -and [Smoke.Win32]::GetForegroundWindow() -ne $main)
+Send-Keys '{TAB}{DOWN}{DOWN} '
+Save-Screen 'settings-menu'
+Send-Keys '{DOWN}{DOWN}{DOWN}~'
+Test-That 'setting is saved' ((Get-Ini) -match 'BackgroundColor=128 128 128')
+Send-Keys '{DOWN}{DOWN}{DOWN} '
+Test-That 'switch is saved' ((Get-Ini) -match 'ShowFileName=true')
+Save-Screen 'settings-live'
+Send-Keys ' '
+Test-That 'switch can be turned off' ((Get-Ini) -match 'ShowFileName=false')
+Send-Keys '+{TAB}{DOWN}{DOWN}{TAB}'
+Save-Screen 'settings-image'
+# Decodes the image again and changes the zoom mode while the window is open
+Send-Keys '{DOWN}{DOWN}{DOWN}{DOWN} '
+Test-That 'color management is saved' ((Get-Ini) -match 'UseEmbeddedColorProfiles=false') "$([regex]::Match((Get-Ini), 'UseEmbedded.*'))"
+Send-Keys '{HOME} '
+Save-Screen 'settings-zoom'
+Send-Keys '{UP}~' # last item of the menu
+Test-That 'zoom mode is saved' ((Get-Ini) -match 'AutoZoomMode=None') "$([regex]::Match((Get-Ini), 'AutoZoomMode=.*'))"
+Save-Screen 'settings-none'
+Send-Keys '{ESC}'
+$p.Refresh()
+Test-That 'Esc closes only the settings window' (-not $p.HasExited -and [Smoke.Win32]::GetForegroundWindow() -eq $main)
+Save-Screen 'settings-closed'
+
 Send-Keys '^k'
 Save-Screen 'search'
 Test-That 'command search opens' ((Get-ForegroundClass) -eq '#32770' -and [Smoke.Win32]::GetForegroundWindow() -ne $main)

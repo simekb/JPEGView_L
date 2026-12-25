@@ -100,7 +100,7 @@ Theme::Icon CMenuPainter::GetIcon(UINT nCommandId) {
 	case IDM_FIRST_USER_CMD: return Theme::ICON_USER_COMMAND;
 	case IDM_COMMAND_SEARCH: return Theme::ICON_SEARCH;
 	case IDM_RELOAD: return Theme::ICON_MORE; // submenu 'More'
-	case IDM_EDIT_USER_CONFIG: return Theme::ICON_SETTINGS;
+	case IDM_SETTINGS: return Theme::ICON_SETTINGS;
 	case IDM_EXIT: return Theme::ICON_EXIT;
 	default: return NULL;
 	}

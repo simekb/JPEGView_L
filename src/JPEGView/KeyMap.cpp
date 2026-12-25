@@ -147,6 +147,8 @@ static CString _GetKeyShortcutName(int nShortcut) {
 				sKeyDesc += _T("+");
 			} else if (KeyTable[i].Name == _T("Minus")) {
 				sKeyDesc += _T("-");
+			} else if (_tcscmp(KeyTable[i].Name, _T("Comma")) == 0) {
+				sKeyDesc += _T(",");
 			} else {
 				sKeyDesc += KeyTable[i].Name;
 			}
@@ -291,9 +293,15 @@ void CKeyMap::AddDefaultKeys() {
 		// ESC key not in keymap - map to default command for ESC
 		m_keyMap[VK_ESCAPE] = IDM_DEFAULT_ESC;
 	}
-	// Command search, also for users having a KeyMap.txt that does not contain this command yet
-	if (GetKeyStringForCommand(IDM_COMMAND_SEARCH).IsEmpty() && m_keyMap.find(M_CTRL + 'K') == m_keyMap.end()) {
-		m_keyMap[M_CTRL + 'K'] = IDM_COMMAND_SEARCH;
+	// New commands, also for users having a KeyMap.txt that does not contain them yet
+	static const struct { int nKeyCode; int nCommandId; } NEW_KEYS[] = {
+		{ M_CTRL + 'K', IDM_COMMAND_SEARCH },
+		{ M_CTRL + VK_OEM_COMMA, IDM_SETTINGS }
+	};
+	for (const auto& key : NEW_KEYS) {
+		if (GetKeyStringForCommand(key.nCommandId).IsEmpty() && m_keyMap.find(key.nKeyCode) == m_keyMap.end()) {
+			m_keyMap[key.nKeyCode] = key.nCommandId;
+		}
 	}
 }
 

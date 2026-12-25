@@ -161,6 +161,13 @@ public:
 	// Saves the pattern used in the copy/rename dialog to rename files
 	void SaveCopyRenamePattern(const CString& sPattern);
 
+	// Value of a setting in the INI file, empty if not set
+	CString GetSettingValue(LPCTSTR sKey);
+
+	// Writes a setting to the INI file and reads the settings which can be changed while JPEGView is running.
+	// Returns false if the INI file could not be written.
+	bool ChangeSetting(LPCTSTR sKey, LPCTSTR sValue);
+
 	// Saves the sticky window size to the INI file
 	void SaveStickyWindowRect(CRect rect);
 	
@@ -336,6 +343,8 @@ private:
 	void MakeSureUserINIExists();
 	CString ReplacePlaceholdersFileNameFormat(const CString& sFileNameFormat);
 	void ReadWriteableINISettings();
+	void ReadChangeableSettings();
+	void ForgetIniFiles(); // the files are read again when needed
 
 	LPCTSTR ReadUserIniString(LPCTSTR key);
 	LPCTSTR ReadGlobalIniString(LPCTSTR key);

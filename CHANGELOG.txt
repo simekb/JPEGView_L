@@ -5,6 +5,9 @@ JPEGView Changelog
 - Added command search (Ctrl+K): type a part of a command name to find and execute it
 - One common dark look for menus, panels, sliders, tooltips, messages and the command search. The dark mode for the title bar and the dialogs is on by default now (DarkMode=true), use DarkMode=auto to follow the Windows color setting
 - The default of SliderColor has changed to match the other colors
+- Added a window for the most important settings (Ctrl+,). Most changes take effect at once. All other settings are still changed in the INI file
+- Fixed AutoZoomMode and AutoZoomModeFullscreen, the documented values None and BookMode were ignored
+- Fixed long translation files, their last lines were ignored (e.g. Russian, Greek, Tamil)
 - Shorter context menu, the less frequently used commands are in the submenu 'More'
 - The panel to adjust brightness, contrast, colors... can be opened with the navigation panel or the E key and stays open. The INI setting ShowBottomPanel is not needed for this
 - Fixed issue #43 (Scroll-wheel zoom issue when MouseWheelZoomSpeed is set very low)

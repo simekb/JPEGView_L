@@ -24,6 +24,7 @@ public:
 
 	virtual void SetVisible(bool bVisible) {} // not possible
 	virtual void SetActive(bool bActive);
+	void UpdateDeleteCommand(); // the confirmation setting has changed
 
 	virtual bool OnMouseLButton(EMouseEvent eMouseEvent, int nX, int nY);
 	virtual bool OnMouseMove(int nX, int nY);

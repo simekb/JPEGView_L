@@ -113,6 +113,9 @@ public:
 
 	// Set the directory navigation mode
 	void SetNavigationMode(Helpers::ENavigationMode eMode);
+
+	// Sets if the first image follows after the last one
+	void SetWrapAroundFolder(bool bWrapAround) { m_bWrapAroundFolder = bWrapAround; }
 	// Gets current navigation mode
 	Helpers::ENavigationMode GetNavigationMode() const { return sm_eMode; }
 

@@ -483,3 +483,101 @@ Search all commands...
 Search commands	
 No matching command	
 The window is too narrow for this panel	
+Settings...	
+Settings	
+On	
+Off	
+Takes effect the next time JPEGView is started	
+Applies when JPEGView is started	
+Same as Windows	
+Dark	
+Light	
+Black	
+Dark gray	
+Gray	
+White	
+Only this folder	
+Also subfolders	
+Also neighboring folders	
+Next or previous image	
+Original size	
+Checkerboard	
+Single color	
+Inverse single color	
+Full size, else preview	
+Only full size	
+Preview, else full size	
+Only preview	
+Window	
+Full screen	
+Depending on the image size	
+Same as last time	
+Same as image	
+Maximized	
+Two thirds of the screen	
+Use the open window	
+One window per folder	
+Always a new window	
+Only without recycle bin	
+Always	
+Never	
+Language	
+Title bar and dialogs	
+Background color	
+Color of the area around the image	
+Navigation bar	
+Shown at the bottom of the window when the mouse is moved	
+Adjustment panel at the bottom	
+Also open it by moving the mouse to the bottom of the window	
+Shown in the upper left corner	
+Image information	
+Size, date and camera data of the image	
+Overview when zooming	
+Small image showing the visible part	
+Sort images by	
+Sort direction	
+Folders to browse	
+Start over after the last image	
+Zoom with Ctrl+Shift if the wheel changes the image	
+Zoom speed of the mouse wheel	
+Swap the side buttons of the mouse	
+The back button shows the next image	
+Slide show transition	
+Only in full screen mode	
+Image size in a window	
+Image size in full screen mode	
+High quality scaling	
+Sharper images when their size is changed	
+Rotate photos automatically	
+Uses the orientation stored by the camera	
+Color management	
+Uses the color profile stored in the image	
+Transparent areas	
+Camera RAW files	
+The preview is faster, the full size has more details	
+Reload changed images	
+When another program has changed the file	
+Start in	
+Window size	
+Opening another image	
+Start without asking for a file	
+When JPEGView is started without an image	
+Format for new files	
+For images without a file, such as pasted ones	
+JPEG quality	
+WebP quality	
+Higher values result in larger files	
+Ctrl+S overwrites the original	
+Without asking. The original image cannot be restored!	
+Ask before deleting	
+For the button and the menu, the Del key is defined in KeyMap.txt	
+Choose the file types that are opened with JPEGView	
+Programs for opening the current image	
+Brightness, colors, sorting and zoom of the current image	
+Text file with all settings, changes take effect after a restart	
+Appearance	
+Browsing	
+Image	
+Files	
+Advanced	
+The setting could not be saved to this file:	

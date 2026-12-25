@@ -49,10 +49,14 @@ CNavigationPanelCtl::CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcP
 	m_pNavPanel->GetBtnRotateCW()->SetButtonPressedHandler(&OnRotate, this, IDM_ROTATE_90);
 	m_pNavPanel->GetBtnAdjust()->SetButtonPressedHandler(&CMainDlg::OnExecuteCommand, pMainDlg, IDM_ADJUST_IMAGE);
 	m_pNavPanel->GetBtnShowInfo()->SetButtonPressedHandler(&CMainDlg::OnExecuteCommand, pMainDlg, IDM_SHOW_FILEINFO, pMainDlg->GetEXIFDisplayCtl()->IsActive());
-	if (CSettingsProvider::This().AllowFileDeletion()) {
-		m_pNavPanel->GetBtnDelete()->SetButtonPressedHandler(&CMainDlg::OnExecuteCommand, pMainDlg, GetDeleteCommandId());
-	}
+	UpdateDeleteCommand();
 	m_pNavPanel->GetBtnMore()->SetButtonPressedHandler(&OnMore, this);
+}
+
+void CNavigationPanelCtl::UpdateDeleteCommand() {
+	if (CSettingsProvider::This().AllowFileDeletion()) {
+		m_pNavPanel->GetBtnDelete()->SetButtonPressedHandler(&CMainDlg::OnExecuteCommand, m_pMainDlg, GetDeleteCommandId());
+	}
 }
 
 CNavigationPanelCtl::~CNavigationPanelCtl() {

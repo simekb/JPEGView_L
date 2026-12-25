@@ -220,6 +220,7 @@ public:
 	bool ScreenToImage(float & fX, float & fY); 
 	bool ImageToScreen(float & fX, float & fY);
 	void ExecuteCommand(int nCommand);
+	void ApplySetting(LPCTSTR sKey); // the setting has been changed in the INI file
 	bool PrepareForModalPanel(); // returns if navigation panel was enabled, turns it off
 	int TrackPopupMenu(CPoint pos, HMENU hMenu);
 	void AdjustWindowToImage(bool bAfterStartup);
@@ -354,6 +355,8 @@ private:
 	// This menu is the single list of commands, the context menu and the command search are derived from it.
 	HMENU CreateCommandMenu(bool bTranslate);
 	void SearchCommand();
+	void ShowSettings();
+	void DecodeAgain(); // reads the current image again, after changing a setting for decoding images
 	void EnsureClientWidth(int nMinimalWidth, int nPreferredWidth); // makes the window wider if needed and possible
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bAfterStartup);

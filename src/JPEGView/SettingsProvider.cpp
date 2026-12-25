@@ -109,6 +109,7 @@ CSettingsProvider::CSettingsProvider(void) {
 
 	// Read settings that can be written with SaveSettings()
 	ReadWriteableINISettings();
+	ReadChangeableSettings();
 
 	m_bAutoFullScreen = GetString(_T("ShowFullScreen"), _T("")).CompareNoCase(_T("auto")) == 0;
 	m_bShowFullScreen = m_bAutoFullScreen ? true : GetBool(_T("ShowFullScreen"), true);
@@ -116,8 +117,6 @@ CSettingsProvider::CSettingsProvider(void) {
 	m_bShowFullPathInTitle = GetBool(_T("ShowFilePathInTitle"), false);
 	m_bShowHistogram = GetBool(_T("ShowHistogram"), false);
 	m_bShowJPEGComments = GetBool(_T("ShowJPEGComments"), true);
-	m_bShowBottomPanel = GetBool(_T("ShowBottomPanel"), true);
-	m_bShowZoomNavigator = GetBool(_T("ShowZoomNavigator"), true);
 	m_fBlendFactorNavPanel = (float)GetDouble(_T("BlendFactorNavPanel"), 0.9, 0.0, 1.0);
 	m_fScaleFactorNavPanel = (float)GetDouble(_T("ScaleFactorNavPanel"), 1.0, 0.8, 2.5);
 
@@ -196,85 +195,27 @@ CSettingsProvider::CSettingsProvider(void) {
 	}
 
 
-	CString sTransparencyMode = GetString(_T("TransparencyMode"), _T("Checkerboard"));
-	if (sTransparencyMode.CompareNoCase(_T("Blend")) == 0) {
-		m_eTransparencyMode = Helpers::TP_BLEND;
-	} else if (sTransparencyMode.CompareNoCase(_T("Checkerboard")) == 0) {
-		m_eTransparencyMode = Helpers::TP_CHECKERBOARD;
-	} else if (sTransparencyMode.CompareNoCase(_T("BlendInverse")) == 0) {
-		m_eTransparencyMode = Helpers::TP_BLEND_INVERSE;
-	} else {
-		m_eTransparencyMode = Helpers::TP_CHECKERBOARD;
-	}
-
-
-	m_bNavigateMouseWheel = GetBool(_T("NavigateWithMouseWheel"), false);
-	m_dMouseWheelZoomSpeed = GetDouble(_T("MouseWheelZoomSpeed"), 1.0, 0.1, 10);
-
-	CString sDeleteConfirmation = GetString(_T("DeleteConfirmation"), _T("OnlyWhenNoRecycleBin"));
-	if (sDeleteConfirmation.CompareNoCase(_T("OnlyWhenNoRecycleBin")) == 0) {
-		m_eDeleteConfirmation = Helpers::DC_OnlyWhenNoRecycleBin;
-	}
-	else if (sDeleteConfirmation.CompareNoCase(_T("Never")) == 0) {
-		m_eDeleteConfirmation = Helpers::DC_Never;
-	}
-	else {
-		m_eDeleteConfirmation = Helpers::DC_Always;
-	}
 
 	m_nMaxSlideShowFileListSize = GetInt(_T("MaxSlideShowFileListSizeKB"), 200, 100, 10000);
 	m_nSlideShowEffectTimeMs = GetInt(_T("SlideShowEffectTime"), 200, 100, 5000);
 	m_bForceGDIPlus = GetBool(_T("ForceGDIPlus"), false);
 	m_bSingleFullScreenInstance = GetBool(_T("SingleFullScreenInstance"), true);
-	m_nJPEGSaveQuality = GetInt(_T("JPEGSaveQuality"), 85, 0, 100);
-	m_nWEBPSaveQuality = GetInt(_T("WEBPSaveQuality"), 85, 0, 100);
-	m_sDefaultSaveFormat = GetString(_T("DefaultSaveFormat"), _T("jpg"));
 	m_sFilesProcessedByWIC = GetString(_T("FilesProcessedByWIC"), _T("*.wdp;*.mdp;*.hdp"));
 	m_sFileEndingsRAW = GetString(_T("FileEndingsRAW"), _T("*.pef;*.dng;*.crw;*.nef;*.cr2;*.mrw;*.rw2;*.orf;*.x3f;*.arw;*.kdc;*.nrw;*.dcr;*.sr2;*.raf"));
-	m_nDisplayFullSizeRAW = GetInt(_T("DisplayFullSizeRAW"), 0, 0, 3);
 	m_bCreateParamDBEntryOnSave = GetBool(_T("CreateParamDBEntryOnSave"), true);
-	m_bWrapAroundFolder = GetBool(_T("WrapAroundFolder"), true);
 	m_bFlashWindowAlert = GetBool(_T("FlashWindowAlert"), true);
 	m_bBeepSoundAlert = GetBool(_T("BeepSoundAlert"), false);  // don't make it default on... too much sound feedback is pretty annoying
 	m_bWindowBorderlessOnStartup = GetBool(_T("WindowBorderlessOnStartup"), false);
 	m_bWindowAlwaysOnTopOnStartup = GetBool(_T("WindowAlwaysOnTopOnStartup"), false);
 	m_zoomPauseFactor = GetInt(_T("ZoomPausePercent"), 100, 0, 6553500) / 100.0;  // can't have a % larger than the MAX_IMAGE_DIMENSION %, and convert to a scale factor (double/double division) only once
-	m_bSaveWithoutPrompt = GetBool(_T("OverwriteOriginalFileWithoutSaveDialog"), false);
 	m_bCropWithoutPromptLosslessJPEG = GetBool(_T("CropWithoutPromptLosslessJPEG"), false);
 	m_bAllowFileDeletion = GetBool(_T("AllowFileDeletion"), true);
-	m_bExchangeXButtons = GetBool(_T("ExchangeXButtons"), true);
-	m_bAutoRotateEXIF = GetBool(_T("AutoRotateEXIF"), true);
-	m_bUseEmbeddedColorProfiles = GetBool(_T("UseEmbeddedColorProfiles"), false);
 	m_nDisplayMonitor = GetInt(_T("DisplayMonitor"), -1, -1, 16);
 	m_dAutoContrastAmount = GetDouble(_T("AutoContrastCorrectionAmount"), 0.5, 0.0, 1.0);
 	m_dAutoBrightnessAmount = GetDouble(_T("AutoBrightnessCorrectionAmount"), 0.2, 0.0, 1.0);
 	m_sLandscapeModeParams = GetString(_T("LandscapeModeParams"), _T("-1 -1 -1 -1 0.5 1.0 0.75 0.4 -1 -1 -1"));
 	m_bLandscapeMode = GetBool(_T("LandscapeMode"), false);
 	m_sCopyRenamePattern = GetString(_T("CopyRenamePattern"), _T(""));
-	m_defaultWindowRect = GetRect(_T("DefaultWindowRect"), CRect(0, 0, 0, 0));
-	m_stickyWindowRect = GetRect(_T("StickyWindowRect"), CRect(0, 0, 0, 0));
-	m_bDefaultMaximized = false;
-	m_bDefaultWndToImage = false;
-	m_bStickyWindowSize = false;
-	m_bExplicitWindowRect = false;
-	if (m_defaultWindowRect.IsRectEmpty()) {
-		CString sAuto = GetString(_T("DefaultWindowRect"), _T(""));
-		if (sAuto.CompareNoCase(_T("max")) == 0) {
-			m_bDefaultMaximized = true;
-		}
-		else if (sAuto.CompareNoCase(_T("image")) == 0) {
-			m_bDefaultWndToImage = true;
-		}
-		else if (sAuto.CompareNoCase(_T("sticky")) == 0) {
-			m_bStickyWindowSize = true;
-			m_bExplicitWindowRect = !m_stickyWindowRect.IsRectEmpty();
-		}
-	}
-	else {
-		m_bExplicitWindowRect = true;
-	}
-
-	m_colorBackground = GetColor(_T("BackgroundColor"), 0);
 	m_colorGUI = GetColor(_T("GUIColor"), RGB(243, 242, 231));
 	m_colorHighlight = GetColor(_T("HighlightColor"), RGB(255, 205, 0));
 	m_colorSelected = GetColor(_T("SelectionColor"), RGB(255, 205, 0));
@@ -302,7 +243,6 @@ CSettingsProvider::CSettingsProvider(void) {
 	m_bRTPreserveAspectRatio = GetBool(_T("RTPreserveAspectRatio"), true);
 	m_sFileNameFormat = GetString(_T("FileNameFormat"), _T("%index% %filepath%"));
 	m_sFileNameFormat = ReplacePlaceholdersFileNameFormat(m_sFileNameFormat);
-	m_bReloadWhenDisplayedImageChanged = GetBool(_T("ReloadWhenDisplayedImageChanged"), true);
 	m_bAllowEditGlobalSettings = GetBool(_T("AllowEditGlobalSettings"), false);
 	m_dPrintMargin = GetDouble(_T("PrintMargin"), 1.0, 0.0, 100.0);
 	m_dDefaultPrintWidth = GetDouble(_T("PrintWidth"), -15.0, -1000, 1000);
@@ -532,6 +472,92 @@ void CSettingsProvider::ReadWriteableINISettings() {
 	m_nBookModePageHeight = GetInt(_T("BookModePageHeight"), 122, 100, 1000);
 
 // -------------------------------------------------------------------------------------------
+}
+
+// Settings which can be changed in the settings window while JPEGView is running, together with the ones in ReadWriteableINISettings().
+// The threads loading images also read settings: do not add strings used by them (such as the file endings), these can not be replaced safely.
+void CSettingsProvider::ReadChangeableSettings() {
+	m_bShowBottomPanel = GetBool(_T("ShowBottomPanel"), true);
+	m_bShowZoomNavigator = GetBool(_T("ShowZoomNavigator"), true);
+	CString sTransparencyMode = GetString(_T("TransparencyMode"), _T("Checkerboard"));
+	if (sTransparencyMode.CompareNoCase(_T("Blend")) == 0) {
+		m_eTransparencyMode = Helpers::TP_BLEND;
+	} else if (sTransparencyMode.CompareNoCase(_T("Checkerboard")) == 0) {
+		m_eTransparencyMode = Helpers::TP_CHECKERBOARD;
+	} else if (sTransparencyMode.CompareNoCase(_T("BlendInverse")) == 0) {
+		m_eTransparencyMode = Helpers::TP_BLEND_INVERSE;
+	} else {
+		m_eTransparencyMode = Helpers::TP_CHECKERBOARD;
+	}
+	m_bNavigateMouseWheel = GetBool(_T("NavigateWithMouseWheel"), false);
+	m_dMouseWheelZoomSpeed = GetDouble(_T("MouseWheelZoomSpeed"), 1.0, 0.1, 10);
+	CString sDeleteConfirmation = GetString(_T("DeleteConfirmation"), _T("OnlyWhenNoRecycleBin"));
+	if (sDeleteConfirmation.CompareNoCase(_T("OnlyWhenNoRecycleBin")) == 0) {
+		m_eDeleteConfirmation = Helpers::DC_OnlyWhenNoRecycleBin;
+	}
+	else if (sDeleteConfirmation.CompareNoCase(_T("Never")) == 0) {
+		m_eDeleteConfirmation = Helpers::DC_Never;
+	}
+	else {
+		m_eDeleteConfirmation = Helpers::DC_Always;
+	}
+	m_nJPEGSaveQuality = GetInt(_T("JPEGSaveQuality"), 85, 0, 100);
+	m_nWEBPSaveQuality = GetInt(_T("WEBPSaveQuality"), 85, 0, 100);
+	m_sDefaultSaveFormat = GetString(_T("DefaultSaveFormat"), _T("jpg"));
+	m_nDisplayFullSizeRAW = GetInt(_T("DisplayFullSizeRAW"), 0, 0, 3);
+	m_bWrapAroundFolder = GetBool(_T("WrapAroundFolder"), true);
+	m_bSaveWithoutPrompt = GetBool(_T("OverwriteOriginalFileWithoutSaveDialog"), false);
+	m_bExchangeXButtons = GetBool(_T("ExchangeXButtons"), true);
+	m_bAutoRotateEXIF = GetBool(_T("AutoRotateEXIF"), true);
+	m_bUseEmbeddedColorProfiles = GetBool(_T("UseEmbeddedColorProfiles"), false);
+	m_bReloadWhenDisplayedImageChanged = GetBool(_T("ReloadWhenDisplayedImageChanged"), true);
+	m_colorBackground = GetColor(_T("BackgroundColor"), 0);
+	m_defaultWindowRect = GetRect(_T("DefaultWindowRect"), CRect(0, 0, 0, 0));
+	m_stickyWindowRect = GetRect(_T("StickyWindowRect"), CRect(0, 0, 0, 0));
+	m_bDefaultMaximized = false;
+	m_bDefaultWndToImage = false;
+	m_bStickyWindowSize = false;
+	m_bExplicitWindowRect = false;
+	if (m_defaultWindowRect.IsRectEmpty()) {
+		CString sAuto = GetString(_T("DefaultWindowRect"), _T(""));
+		if (sAuto.CompareNoCase(_T("max")) == 0) {
+			m_bDefaultMaximized = true;
+		}
+		else if (sAuto.CompareNoCase(_T("image")) == 0) {
+			m_bDefaultWndToImage = true;
+		}
+		else if (sAuto.CompareNoCase(_T("sticky")) == 0) {
+			m_bStickyWindowSize = true;
+			m_bExplicitWindowRect = !m_stickyWindowRect.IsRectEmpty();
+		}
+	}
+	else {
+		m_bExplicitWindowRect = true;
+	}
+}
+
+CString CSettingsProvider::GetSettingValue(LPCTSTR sKey) {
+	return GetString(sKey, _T(""));
+}
+
+bool CSettingsProvider::ChangeSetting(LPCTSTR sKey, LPCTSTR sValue) {
+	MakeSureUserINIExists();
+	WriteString(sKey, sValue);
+	m_bUserINIExists = !m_bStoreToEXEPath;
+
+	ForgetIniFiles();
+	ReadWriteableINISettings();
+	ReadChangeableSettings();
+	return GetString(sKey, _T("")) == sValue;
+}
+
+void CSettingsProvider::ForgetIniFiles() {
+	delete m_pGlobalKeys;
+	delete m_pUserKeys;
+	delete[] m_pIniGlobalSectionBuffer;
+	delete[] m_pIniUserSectionBuffer;
+	m_pGlobalKeys = m_pUserKeys = NULL;
+	m_pIniGlobalSectionBuffer = m_pIniUserSectionBuffer = NULL;
 }
 
 void CSettingsProvider::SaveCustomSettings() {
@@ -784,7 +810,7 @@ LPCTSTR CSettingsProvider::ReadGlobalIniString(LPCTSTR key) {
 LPCTSTR CSettingsProvider::ReadIniString(LPCTSTR key, LPCTSTR fileName, IniHashMap*& keyMap, TCHAR*& pBuffer) {
 	if (keyMap == NULL) {
 		keyMap = new IniHashMap();
-		ReadIniFile(m_sIniNameUser, keyMap, pBuffer);
+		ReadIniFile(fileName, keyMap, pBuffer);
 	}
 	hash_map<LPCTSTR, LPCTSTR, CHashCompareLPCTSTR>::const_iterator iter;
 	iter = keyMap->find(key);
@@ -920,7 +946,7 @@ COLORREF CSettingsProvider::GetColor(LPCTSTR sKey, COLORREF defaultColor) {
 }
 
 Helpers::EAutoZoomMode CSettingsProvider::GetAutoZoomMode(LPCTSTR sKey, Helpers::EAutoZoomMode defaultZoomMode) {
-	CString sAutoZoomMode = GetString(sKey, _T("FitNoZoom"));
+	CString sAutoZoomMode = GetString(sKey, _T(""));
 	if (sAutoZoomMode.CompareNoCase(_T("Fit")) == 0) {
 		return Helpers::ZM_FitToScreen;
 	}
@@ -929,6 +955,15 @@ Helpers::EAutoZoomMode CSettingsProvider::GetAutoZoomMode(LPCTSTR sKey, Helpers:
 	}
 	else if (sAutoZoomMode.CompareNoCase(_T("FillNoZoom")) == 0) {
 		return Helpers::ZM_FillScreenNoZoom;
+	}
+	else if (sAutoZoomMode.CompareNoCase(_T("FitNoZoom")) == 0) {
+		return Helpers::ZM_FitToScreenNoZoom;
+	}
+	else if (sAutoZoomMode.CompareNoCase(_T("None")) == 0) {
+		return Helpers::ZM_None;
+	}
+	else if (sAutoZoomMode.CompareNoCase(_T("BookMode")) == 0) {
+		return Helpers::ZM_BookMode;
 	}
 	else {
 		return defaultZoomMode;

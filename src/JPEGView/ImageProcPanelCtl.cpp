@@ -70,6 +70,13 @@ void CImageProcPanelCtl::SetVisible(bool bVisible) {
 	}
 }
 
+void CImageProcPanelCtl::SetActive(bool bActive) {
+	if (!bActive && !m_bPinned) {
+		SetVisible(false);
+	}
+	m_bEnabled = bActive;
+}
+
 bool CImageProcPanelCtl::SetPinned(bool bPinned) {
 	if (bPinned == m_bPinned) {
 		return true;

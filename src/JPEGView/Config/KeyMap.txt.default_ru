@@ -63,6 +63,7 @@ Ctrl+Shift+C            IDM_COPY_PATH
 C                       IDM_SORT_CREATION_DATE
 Ctrl+N                  IDM_SHOW_NAVPANEL
 Ctrl+K                  IDM_COMMAND_SEARCH
+Ctrl+Comma              IDM_SETTINGS
 E                       IDM_ADJUST_IMAGE
 N                       IDM_SORT_NAME
 Ctrl+M                  IDM_MARK_FOR_TOGGLE

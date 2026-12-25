@@ -525,3 +525,101 @@ Search all commands...	搜索所有命令...
 Search commands	搜索命令
 No matching command	没有匹配的命令
 The window is too narrow for this panel	窗口太窄，无法显示此面板
+Settings...	设置...
+Settings	设置
+On	开
+Off	关
+Takes effect the next time JPEGView is started	下次启动 JPEGView 时生效
+Applies when JPEGView is started	在 JPEGView 启动时应用
+Same as Windows	跟随 Windows
+Dark	深色
+Light	浅色
+Black	黑色
+Dark gray	深灰色
+Gray	灰色
+White	白色
+Only this folder	仅当前文件夹
+Also subfolders	包括子文件夹
+Also neighboring folders	包括同级文件夹
+Next or previous image	切换图片
+Original size	原始大小
+Checkerboard	棋盘格
+Single color	单一颜色
+Inverse single color	单一颜色（反色）
+Full size, else preview	优先完整尺寸
+Only full size	仅完整尺寸
+Preview, else full size	优先预览图
+Only preview	仅预览图
+Window	窗口
+Full screen	全屏
+Depending on the image size	根据图片大小决定
+Same as last time	与上次相同
+Same as image	与图片相同
+Maximized	最大化
+Two thirds of the screen	屏幕的三分之二
+Use the open window	使用已打开的窗口
+One window per folder	每个文件夹一个窗口
+Always a new window	总是打开新窗口
+Only without recycle bin	仅在没有回收站时
+Always	总是
+Never	从不
+Language	语言
+Title bar and dialogs	标题栏和对话框
+Background color	背景颜色
+Color of the area around the image	图片周围区域的颜色
+Navigation bar	导航栏
+Shown at the bottom of the window when the mouse is moved	移动鼠标时显示在窗口底部
+Adjustment panel at the bottom	底部调整面板
+Also open it by moving the mouse to the bottom of the window	鼠标移到窗口底部时也会打开
+Shown in the upper left corner	显示在左上角
+Image information	图片信息
+Size, date and camera data of the image	图片的尺寸、日期和相机数据
+Overview when zooming	缩放时显示缩略图
+Small image showing the visible part	用小图标出当前可见的部分
+Sort images by	图片排序方式
+Sort direction	排序方向
+Folders to browse	浏览范围
+Start over after the last image	最后一张之后回到第一张
+Zoom with Ctrl+Shift if the wheel changes the image	滚轮用于切换图片时，按住 Ctrl+Shift 缩放
+Zoom speed of the mouse wheel	滚轮缩放速度
+Swap the side buttons of the mouse	交换鼠标侧键
+The back button shows the next image	后退键显示下一张图片
+Slide show transition	幻灯片切换效果
+Only in full screen mode	仅在全屏模式下有效
+Image size in a window	窗口中的图片大小
+Image size in full screen mode	全屏时的图片大小
+High quality scaling	高质量缩放
+Sharper images when their size is changed	缩放后的图片更清晰
+Rotate photos automatically	自动旋转照片
+Uses the orientation stored by the camera	使用相机记录的方向
+Color management	色彩管理
+Uses the color profile stored in the image	使用图片内嵌的颜色配置文件
+Transparent areas	透明区域
+Camera RAW files	相机 RAW 文件
+The preview is faster, the full size has more details	预览图更快，完整尺寸细节更多
+Reload changed images	自动重新加载
+When another program has changed the file	当其他程序修改了文件时
+Start in	启动时显示为
+Window size	窗口大小
+Opening another image	再打开图片时
+Start without asking for a file	启动时不询问文件
+When JPEGView is started without an image	未指定图片直接启动 JPEGView 时
+Format for new files	新文件的格式
+For images without a file, such as pasted ones	用于没有文件的图片，例如粘贴的图片
+JPEG quality	JPEG 质量
+WebP quality	WebP 质量
+Higher values result in larger files	数值越高，文件越大
+Ctrl+S overwrites the original	Ctrl+S 直接覆盖原图
+Without asking. The original image cannot be restored!	不再询问，原图将无法恢复！
+Ask before deleting	删除前询问
+For the button and the menu, the Del key is defined in KeyMap.txt	适用于按钮和菜单；Del 键在 KeyMap.txt 中设置
+Choose the file types that are opened with JPEGView	选择用 JPEGView 打开的文件类型
+Programs for opening the current image	用于打开当前图片的其他程序
+Brightness, colors, sorting and zoom of the current image	当前图片的亮度、颜色、排序和缩放
+Text file with all settings, changes take effect after a restart	包含全部设置的文本文件，修改后重启生效
+Appearance	外观
+Browsing	浏览
+Image	图片
+Files	文件
+Advanced	高级
+The setting could not be saved to this file:	设置无法保存到此文件：

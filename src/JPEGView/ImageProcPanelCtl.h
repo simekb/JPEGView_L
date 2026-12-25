@@ -19,7 +19,7 @@ public:
 	virtual bool IsActive() { return m_bEnabled || m_bPinned; }
 
 	virtual void SetVisible(bool bVisible);
-	virtual void SetActive(bool bActive) {}  // not possible to set, determined by INI file only
+	virtual void SetActive(bool bActive);
 
 	// A pinned panel stays visible, independent of the mouse position and the INI file setting.
 	// SetPinned() returns false if the window is too narrow for the panel.

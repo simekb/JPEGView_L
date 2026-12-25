@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "NLS.h"
 #include "SettingsProvider.h"
+#include <io.h>
 
 stdext::hash_map<LPCTSTR, LPCTSTR, CHashCompareLPCTSTR> CNLS::sm_texts;
 bool CNLS::sm_bTableRead = false;
@@ -36,10 +37,10 @@ void CNLS::ReadStringTable(LPCTSTR sFileName) {
 		return;
 	}
 
-	const int FILE_BUFF_SIZE = 32000;
+	const int FILE_BUFF_SIZE = _filelength(_fileno(fptr)) + 1; // there are never more characters than bytes
 	TCHAR* pLineBuff = new TCHAR[FILE_BUFF_SIZE];
 	memset(pLineBuff, 0, FILE_BUFF_SIZE * sizeof(TCHAR));
-	size_t nReadBytes = fread(pLineBuff, 1, FILE_BUFF_SIZE*sizeof(TCHAR), fptr);
+	fread(pLineBuff, sizeof(TCHAR), FILE_BUFF_SIZE - 1, fptr);
 
 	TCHAR* pRunning = pLineBuff;
 	while (*pRunning != 0) {
