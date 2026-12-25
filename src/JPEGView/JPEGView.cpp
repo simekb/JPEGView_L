@@ -194,8 +194,14 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS * pExceptionInfo)
 }
 #endif
 
+// Not declared for the Windows version this project is compiled for (_WIN32_WINNT)
+extern "C" __declspec(dllimport) BOOL WINAPI SetDllDirectoryW(LPCWSTR lpPathName);
+
 int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lpstrCmdLine, int /*nCmdShow*/)
 {
+	// Never load a DLL from the current directory, this is often the folder with the images
+	::SetDllDirectoryW(L"");
+
 	HRESULT hRes = ::CoInitialize(NULL);
 
 #ifdef DEBUG

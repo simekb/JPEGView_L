@@ -292,8 +292,13 @@ namespace Helpers {
 	// Gets the content of the JPEG comment tag, empty string if no comment
 	CString GetJPEGComment(void* pJPEGStream, int nStreamLength);
 
-	// Clears the JPEG comment (by filling with NULL characters)
-	void ClearJPEGComment(void* pJPEGStream, int nStreamLength);
+	// Existing files are never written directly, an error in the middle would destroy them. Write to the file with this name
+	// (same folder, does not exist yet) and call ReplaceByTempFile() if this was successful.
+	CString GetTempFileNameFor(LPCTSTR sFileName);
+
+	// Replaces the file (that may also not exist) by the temporary file. If this fails, the file is unchanged,
+	// the temporary file is deleted and false is returned.
+	bool ReplaceByTempFile(LPCTSTR sFileName, LPCTSTR sTempFileName);
 
 	// Gets the image format given a file name (uses the file extension)
 	EImageFormat GetImageFormat(LPCTSTR sFileName);

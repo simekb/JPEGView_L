@@ -1377,9 +1377,8 @@ Note on "request->FrameIndex":
 		 use7z = false;
 	}
 
-	int bufFilenameLen = request->FileName.GetLength() + 1;
-	char* bufFilename = new char[bufFilenameLen];
-	wcstombs(bufFilename, request->FileName.GetString(), bufFilenameLen);
+	// Both libraries expect UTF-8
+	const std::string sFileNameUTF8 = (LPCSTR)CT2A(request->FileName, CP_UTF8);
 	struct zip_t* zip = NULL;
 	BitArchiveReader* zip7 = NULL;
 
@@ -1387,7 +1386,7 @@ Note on "request->FrameIndex":
 		if (use7z) {
 			try {
 				Bit7zLibrary& lib = GetBit7zLibrary();
-				zip7 = new BitArchiveReader(lib, bufFilename, BitFormat::Auto);
+				zip7 = new BitArchiveReader(lib, sFileNameUTF8, BitFormat::Auto);
 
 				for (const auto& item : *zip7) {
 					if (!item.isDir()) {
@@ -1401,12 +1400,11 @@ Note on "request->FrameIndex":
 			catch (const BitException& ex) {
 				delete zip7;
 				zip7 = NULL;
-				delete[] bufFilename;
 				return;
 			}
 		}
 		else {
-			zip = zip_open(bufFilename, 0, 'r');
+			zip = zip_open(sFileNameUTF8.c_str(), 0, 'r');
 			int n = zip_entries_total(zip);
 			for (int i = 0; i < n; ++i) {
 				zip_entry_openbyindex(zip, i);
@@ -1427,7 +1425,6 @@ Note on "request->FrameIndex":
 				delete zip7;
 				zip7 = NULL;
 			}
-			delete[] bufFilename;
 			return;
 		}
 		
@@ -1452,33 +1449,38 @@ Note on "request->FrameIndex":
 			uint64_t nFileSize = z.size;
 			
 		
-			if (use7z) {
+			// The size is only what the archive claims. Entries that can't be read are handled like files that are no images.
+			bool bRead = false;
+			if (nFileSize > 0 && nFileSize <= MAX_ARCHIVE_ENTRY_SIZE) {
+				pBuffer = new(std::nothrow) char[nFileSize];
+			}
+			if (pBuffer == NULL) {
+				// nothing to read
+			}
+			else if (use7z) {
 				try {
-					//const tstring name = ConvertLPCWSTRToString(entryName); //not needed, as can access by index
-					pBuffer = new(std::nothrow) char[nFileSize];
 					//somehow, has to reopen, else extract fails!
 					Bit7zLibrary& lib = GetBit7zLibrary();
-					zip7 = new BitArchiveReader(lib, bufFilename, BitFormat::Auto);
+					zip7 = new BitArchiveReader(lib, sFileNameUTF8, BitFormat::Auto);
 					zip7->extractTo((byte_t*)pBuffer, nFileSize, z.index);
 					delete zip7;
 					zip7 = NULL;
+					bRead = true;
 				}
 				catch (const BitException& ex) {
 					delete zip7;
 					zip7 = NULL;
-					delete[] bufFilename;
+					delete[] pBuffer;
 					return;
 				}
 			}
 			else {
 				if (!zip) {
-					zip = zip_open(bufFilename, 0, 'r');
+					zip = zip_open(sFileNameUTF8.c_str(), 0, 'r');
 				}
 				
-				zip_entry_openbyindex(zip, z.index);
-				{
-					pBuffer = new(std::nothrow) char[nFileSize];
-					zip_entry_noallocread(zip, (void*)pBuffer, nFileSize);
+				if (zip_entry_openbyindex(zip, z.index) == 0) {
+					bRead = zip_entry_noallocread(zip, (void*)pBuffer, nFileSize) == (ssize_t)nFileSize;
 				}
 				zip_entry_close(zip);
 				zip_close(zip);
@@ -1486,9 +1488,11 @@ Note on "request->FrameIndex":
 			}
 
 			unsigned char header[16] = { 0 };
-			memcpy(header, pBuffer, (size_t)std::min<uint64_t>(16, nFileSize));
+			if (bRead) {
+				memcpy(header, pBuffer, (size_t)std::min<uint64_t>(16, nFileSize));
+			}
 
-			const EImageFormat eFormat = GetImageFormatInMemory(header, z.name);
+			const EImageFormat eFormat = bRead ? GetImageFormatInMemory(header, z.name) : IF_Unknown;
 			switch (eFormat) {
 				case IF_JXL:
 					{
@@ -1537,7 +1541,6 @@ Note on "request->FrameIndex":
 						if (nFileSize > MAX_PNG_FILE_SIZE) {
 							request->OutOfMemory = true;
 							delete[] pBuffer;
-							delete[] bufFilename;
 							return;
 						}
 						int nWidth, nHeight, nBPP, nFrameCount, nFrameTimeMs;
@@ -1739,7 +1742,6 @@ Note on "request->FrameIndex":
 		}
 	} while (!bSuccess);
 	
-	delete[] bufFilename;
 }
 
 void CImageLoadThread::DeleteCachedZip()

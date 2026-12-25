@@ -99,6 +99,12 @@ static inline void SeekFile(HANDLE file, LONG offset) {
 	ThrowIf(::SetFilePointer(file, offset, NULL, FILE_CURRENT) == INVALID_SET_FILE_POINTER);
 }
 
+// Skip a block, its size comes from the file. Must never move backwards: the same block would be read again and again
+static inline void SkipBlock(HANDLE file, unsigned int size) {
+	ThrowIf(size > LONG_MAX);
+	SeekFile(file, (LONG)size);
+}
+
 // Move file pointer to offset from beginning of file
 static inline void SeekFileFromStart(HANDLE file, LONG offset) {
 	ThrowIf(::SetFilePointer(file, offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER);
@@ -184,7 +190,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 
 		// Skip color mode data
 		unsigned int nColorDataSize = ReadUIntFromFile(hFile);
-		SeekFile(hFile, nColorDataSize);
+		SkipBlock(hFile, nColorDataSize);
 
 		// Read resource section size
 		unsigned int nResourceSectionSize = ReadUIntFromFile(hFile);
@@ -215,13 +221,14 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 			// Parse image resources
 			switch (nResourceID) {
 				case 0x040F: // ICC Profile
-					if (nColorMode == MODE_RGB) {
+					if (nColorMode == MODE_RGB && pICCProfile == NULL) {
+						ThrowIf(nResourceSize > nFileSize);
 						pICCProfile = new(std::nothrow) char[nResourceSize];
-					}
-					if (pICCProfile != NULL) {
-						ReadFromFile(pICCProfile, hFile, nResourceSize);
-						SeekFile(hFile, -nResourceSize);
-						nICCProfileSize = nResourceSize;
+						if (pICCProfile != NULL) {
+							ReadFromFile(pICCProfile, hFile, nResourceSize);
+							SeekFile(hFile, -nResourceSize);
+							nICCProfileSize = nResourceSize;
+						}
 					}
 					break;
 				case 0x041D: // 0x041D 1053 (Photoshop 6.0) Alpha Identifiers. 4 bytes of length, followed by 4 bytes each for every alpha identifier.
@@ -261,7 +268,7 @@ CJPEGImage* PsdReader::ReadImage(LPCTSTR strFileName, Helpers::ETransparencyMode
 			}
 
 			// Skip resource data (padded to be even length)
-			SeekFile(hFile, (nResourceSize + 1) & -2);
+			SkipBlock(hFile, (nResourceSize + 1) & -2);
 		}
 		
 		// Go back to start of file
@@ -464,7 +471,7 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 
 		// Skip color mode data
 		unsigned int nColorDataSize = ReadUIntFromFile(hFile);
-		SeekFile(hFile, nColorDataSize);
+		SkipBlock(hFile, nColorDataSize);
 
 		// Skip resource section size
 		ReadUIntFromFile(hFile);
@@ -493,15 +500,19 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 			switch (nResourceID) {
 				case 0x0409: // 0x0409 1033 (Photoshop 4.0) Thumbnail resource for Photoshop 4.0 only. See See Thumbnail resource format.
 				case 0x040C: // 0x040C 1036 (Photoshop 5.0) Thumbnail resource (supersedes resource 1033). See See Thumbnail resource format.
+					if (pBuffer != NULL || nResourceSize <= 28) {
+						break; // only the first thumbnail is used
+					}
+
 					// Skip thumbnail resource header
 					SeekFile(hFile, 28);
 
 					// Read embedded JPEG thumbnail
-					nJpegSize = nResourceSize - 28;
-					if (nJpegSize > MAX_JPEG_FILE_SIZE) {
+					if (nResourceSize - 28 > MAX_JPEG_FILE_SIZE) {
 						bOutOfMemory = true;
 						ThrowIf(true);
 					}
+					nJpegSize = nResourceSize - 28;
 
 					pBuffer = new(std::nothrow) char[nJpegSize];
 					if (pBuffer == NULL) {
@@ -531,7 +542,7 @@ CJPEGImage* PsdReader::ReadThumb(LPCTSTR strFileName, bool& bOutOfMemory)
 			}
 
 			// Skip resource data (padded to be even length)
-			SeekFile(hFile, (nResourceSize + 1) & -2);
+			SkipBlock(hFile, (nResourceSize + 1) & -2);
 		}
 
 		if (pPixelData != NULL) {

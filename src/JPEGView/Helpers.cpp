@@ -503,8 +503,8 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 	do {
 		if (pStream[nIndex] == 0xFF) {
 			// block header found, skip padding bytes
-			while (pStream[nIndex] == 0xFF && nIndex < nStreamLength) nIndex++;
-			if (pStream[nIndex] == 0 || pStream[nIndex] == nMarker) {
+			while (nIndex < nStreamLength && pStream[nIndex] == 0xFF) nIndex++;
+			if (nIndex >= nStreamLength || pStream[nIndex] == 0 || pStream[nIndex] == nMarker) {
 				break; // 0xFF 0x00 is part of pixel block, break
 			} else {
 				// it's a block marker, read length of block and skip the block
@@ -519,6 +519,11 @@ void* FindJPEGMarker(void* pJPEGStream, int nStreamLength, unsigned char nMarker
 			break; // block with pixel data found, start hashing from here
 		}
 	} while (nIndex < nStreamLength);
+
+	// The length of the last block comes from the file and can point far behind the end of the stream
+	if (nIndex >= nStreamLength) {
+		return NULL;
+	}
 
 	if (nMarker == 0 || (pStream[nIndex] == nMarker && pStream[nIndex-1] == 0xFF)) {
 		return &(pStream[nIndex-1]); // place on marker start
@@ -647,20 +652,42 @@ CString GetJPEGComment(void* pJPEGStream, int nStreamLength) {
 	return (nGoodChars > nCommentLen * 8 / 10) ? CString((LPCSTR)pComment, nCommentLen) : CString("");
 }
 
-void ClearJPEGComment(void* pJPEGStream, int nStreamLength) {
-	uint8* pCommentSeg = (uint8*)FindJPEGMarker(pJPEGStream, nStreamLength, 0xFE);
-	if (pCommentSeg == NULL) {
-		return;
+CString GetTempFileNameFor(LPCTSTR sFileName) {
+	CString sTempFileName;
+	int i = 0;
+	do {
+		sTempFileName.Format(_T("%s.jpv%d.tmp"), sFileName, i++);
+	} while (::GetFileAttributes(sTempFileName) != INVALID_FILE_ATTRIBUTES);
+	return sTempFileName;
+}
+
+bool ReplaceByTempFile(LPCTSTR sFileName, LPCTSTR sTempFileName) {
+	// The new content must be on the disk before the old one is given up, else a power failure could lose both
+	bool bOk = false;
+	HANDLE hFile = ::CreateFile(sTempFileName, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+	if (hFile != INVALID_HANDLE_VALUE) {
+		bOk = ::FlushFileBuffers(hFile);
+		::CloseHandle(hFile);
 	}
-	pCommentSeg += 2;
-	int nCommentLen = pCommentSeg[0]*256 + pCommentSeg[1] - 2;
-	if (nCommentLen <= 0) {
-		return;
+
+	if (bOk) {
+		// Virus scanners and the search indexer often have a new file open for a moment
+		for (int nTry = 0; nTry < 5; nTry++) {
+			// ReplaceFile keeps creation time, permissions and alternate streams, but does not work on all network drives
+			bOk = ::ReplaceFile(sFileName, sTempFileName, NULL, REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL) ||
+				::MoveFileEx(sTempFileName, sFileName, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+			if (bOk) {
+				return true;
+			}
+			::Sleep(50);
+		}
 	}
-	pCommentSeg += 2;
-	if ((uint8*)pJPEGStream + nStreamLength > pCommentSeg + nCommentLen) {
-		memset(pCommentSeg, 0, nCommentLen);
+
+	// Never delete the only copy
+	if (::GetFileAttributes(sFileName) != INVALID_FILE_ATTRIBUTES) {
+		::DeleteFile(sTempFileName);
 	}
+	return false;
 }
 
 double GetExactTickCount() {

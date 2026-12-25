@@ -63,9 +63,12 @@ CJPEGImage* RawReader::ReadImage(LibRaw &RawProcessor, bool& bOutOfMemory, bool 
 			return NULL;
 		}
 
-		void* transform = ICCProfileTransform::CreateTransform(RawProcessor.imgdata.color.profile, RawProcessor.imgdata.color.profile_length, ICCProfileTransform::FORMAT_BGR);
-		ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, width, height, stride);
-		ICCProfileTransform::DeleteTransform(transform);
+		// The transform writes 3 bytes per pixel, but monochrome cameras have only one channel
+		if (colors == 3) {
+			void* transform = ICCProfileTransform::CreateTransform(RawProcessor.imgdata.color.profile, RawProcessor.imgdata.color.profile_length, ICCProfileTransform::FORMAT_BGR);
+			ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, width, height, stride);
+			ICCProfileTransform::DeleteTransform(transform);
+		}
 
 		CRawMetadata* metadata = new CRawMetadata(RawProcessor.imgdata.idata.make, RawProcessor.imgdata.idata.model, RawProcessor.imgdata.other.timestamp,
 			RawProcessor.imgdata.color.flash_used != 0.0f, RawProcessor.imgdata.other.iso_speed, RawProcessor.imgdata.other.shutter,

@@ -19,8 +19,14 @@
 static uint8* RemoveExistingCommentSegment(void* pJPEGStream, int& nStreamLength) {
 	uint8* pCommentSeg = (uint8*)Helpers::FindJPEGMarker(pJPEGStream, nStreamLength, 0xFE);
 	if (pCommentSeg != NULL) {
-		int nLenSegment = pCommentSeg[2] * 256 + pCommentSeg[3];
 		int nHeader = (int)(pCommentSeg - (uint8*)pJPEGStream);
+		if (nStreamLength - nHeader < 4) {
+			return NULL;
+		}
+		int nLenSegment = pCommentSeg[2] * 256 + pCommentSeg[3] + 2; // the length does not include the marker
+		if (nLenSegment > nStreamLength - nHeader) {
+			return NULL;
+		}
 		uint8* pNewBuffer = new uint8[nStreamLength - nLenSegment];
 		memcpy(pNewBuffer, pJPEGStream, nHeader);
 		memcpy(&(pNewBuffer[nHeader]), pCommentSeg + nLenSegment, nStreamLength - nHeader - nLenSegment);
@@ -40,7 +46,7 @@ static uint8* FindFirstJPEGMarker(void* pJPEGStream, int nStreamLength) {
 	do {
 		if (pStream[nIndex] == 0xFF) {
 			// block header found, skip padding bytes
-			while (pStream[nIndex] == 0xFF && nIndex < nStreamLength) nIndex++;
+			while (nIndex < nStreamLength && pStream[nIndex] == 0xFF) nIndex++;
 			break;
 		}
 		else {
@@ -48,7 +54,7 @@ static uint8* FindFirstJPEGMarker(void* pJPEGStream, int nStreamLength) {
 		}
 	} while (nIndex < nStreamLength);
 
-	if (pStream[nIndex] != 0) {
+	if (nIndex < nStreamLength && pStream[nIndex] != 0) {
 		return &(pStream[nIndex - 1]); // place on marker start
 	}
 	else {
@@ -181,7 +187,7 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 					} else {
 						nEXIFBlockLenCorrection = 0;
 					}
-					delete[] pJPEGThumb;
+					TurboJpeg::Free(pJPEGThumb);
 				}
 				delete[] pDIBThumb;
 			}
@@ -213,7 +219,7 @@ static void* CompressAndSave(LPCTSTR sFileName, CJPEGImage * pImage,
 	}
 
 	bool bSuccess = fwrite(pTargetStream, 1, nJPEGStreamLen, fptr) == nJPEGStreamLen;
-	fclose(fptr);
+	bSuccess = fclose(fptr) == 0 && bSuccess; // writes the rest, can also fail when the disk is full
 
 	// delete partial file if no success
 	if (!bSuccess) {
@@ -239,8 +245,8 @@ static bool SaveWebP(LPCTSTR sFileName, void* pData, int nWidth, int nHeight, bo
 		size_t nSize;
 		int nQuality = CSettingsProvider::This().WEBPSaveQuality();
 		pOutput = (uint8*)WebpReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize, nQuality, bUseLosslessWEBP);
-		bSuccess = fwrite(pOutput, 1, nSize, fptr) == nSize;
-		fclose(fptr);
+		bSuccess = pOutput != NULL && fwrite(pOutput, 1, nSize, fptr) == nSize;
+		bSuccess = fclose(fptr) == 0 && bSuccess;
 		WebpReaderWriter::FreeMemory(pOutput);
 	} catch(...) {
 		fclose(fptr);
@@ -267,8 +273,8 @@ static bool SaveQOI(LPCTSTR sFileName, void* pData, int nWidth, int nHeight) {
 		uint8* pOutput;
 		int nSize;
 		pOutput = (uint8*)QoiReaderWriter::Compress((uint8*)pData, nWidth, nHeight, nSize);
-		bSuccess = fwrite(pOutput, 1, nSize, fptr) == nSize;
-		fclose(fptr);
+		bSuccess = pOutput != NULL && fwrite(pOutput, 1, nSize, fptr) == nSize;
+		bSuccess = fclose(fptr) == 0 && bSuccess;
 		QoiReaderWriter::FreeMemory(pOutput);
 	}
 	catch (...) {
@@ -370,19 +376,24 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 		return false;
 	}
 
-	uint32 nSizeLinePadded = Helpers::DoPadding(imageSize.cx*3, 4);
-	uint32 nSizeBytes = nSizeLinePadded*imageSize.cy;
-	char* pDIB24bpp = new char[nSizeBytes];
+	// size_t: more than 4 GB are possible with 65535 x 65535 pixels
+	size_t nSizeBytes = (size_t)Helpers::DoPadding(imageSize.cx*3, 4)*imageSize.cy;
+	char* pDIB24bpp = new(std::nothrow) char[nSizeBytes];
+	if (pDIB24bpp == NULL) {
+		pImage->EnableDimming(true);
+		return false;
+	}
 	CBasicProcessing::Convert32bppTo24bppDIB(imageSize.cx, imageSize.cy, pDIB24bpp, pDIB32bpp, false);
 
 	EImageFormat eFileFormat = Helpers::GetImageFormat(sFileName);
+	CString sTempFileName = Helpers::GetTempFileNameFor(sFileName);
 	bool bSuccess = false;
 	__int64 nPixelHash = 0;
 	if (eFileFormat == IF_JPEG || eFileFormat == IF_JPEG_Embedded) {
 		// Save JPEG not over GDI+ - we want to keep the meta-data if there is meta-data
 		int nJPEGStreamLen;
 		bool tjFreeNeeded;
-		void* pCompressedJPEG = CompressAndSave(sFileName, pImage, pDIB24bpp, imageSize.cx, imageSize.cy, 
+		void* pCompressedJPEG = CompressAndSave(sTempFileName, pImage, pDIB24bpp, imageSize.cx, imageSize.cy, 
 			CSettingsProvider::This().JPEGSaveQuality(), nJPEGStreamLen, tjFreeNeeded, true, !bFullSize);
 		bSuccess = pCompressedJPEG != NULL;
 		if (bSuccess) {
@@ -395,11 +406,11 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 		}
 	} else {
 		if (eFileFormat == IF_WEBP) {
-			bSuccess = SaveWebP(sFileName, pDIB24bpp, imageSize.cx, imageSize.cy, bUseLosslessWEBP);
+			bSuccess = SaveWebP(sTempFileName, pDIB24bpp, imageSize.cx, imageSize.cy, bUseLosslessWEBP);
 		} else if (eFileFormat == IF_QOI) {
-			bSuccess = SaveQOI(sFileName, pDIB24bpp, imageSize.cx, imageSize.cy);
+			bSuccess = SaveQOI(sTempFileName, pDIB24bpp, imageSize.cx, imageSize.cy);
 		} else {
-			bSuccess = SaveGDIPlus(sFileName, eFileFormat, pDIB24bpp, imageSize.cx, imageSize.cy);
+			bSuccess = SaveGDIPlus(sTempFileName, eFileFormat, pDIB24bpp, imageSize.cx, imageSize.cy);
 		}
 		if (bSuccess) {
 			CJPEGImage tempImage(imageSize.cx, imageSize.cy, pDIB32bpp, NULL, 4, 0, IF_Unknown, false, 0, 1, 0);
@@ -410,6 +421,12 @@ bool CSaveImage::SaveImage(LPCTSTR sFileName, CJPEGImage * pImage, const CImageP
 
 	delete[] pDIB24bpp;
 	pDIB24bpp = NULL;
+
+	if (bSuccess) {
+		bSuccess = Helpers::ReplaceByTempFile(sFileName, sTempFileName);
+	} else {
+		::DeleteFile(sTempFileName); // GDI+ leaves an incomplete file
+	}
 
 	// Create database entry to avoid processing image again
 	if (bSuccess && bCreateParameterDBEntry && CSettingsProvider::This().CreateParamDBEntryOnSave()) {

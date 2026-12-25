@@ -50,6 +50,9 @@ const unsigned int MAX_BMP_FILE_SIZE = 1024 * 1024 * 100;
 const unsigned int MAX_DDS_FILE_SIZE = 1024 * 1024 * 1024;
 const unsigned int MAX_SVG_FILE_SIZE = 1024 * 1024 * 64;
 
+// Uncompressed size of an image in an archive, not smaller than the limits above
+const unsigned int MAX_ARCHIVE_ENTRY_SIZE = 1024 * 1024 * 1024;
+
 #ifdef _WIN64
 const unsigned int MAX_IMAGE_PIXELS = (unsigned)MAX_IMAGE_DIMENSION * MAX_IMAGE_DIMENSION;
 #else

@@ -86,3 +86,51 @@ jobs:
           name: JPEGView-Setup-x64-${{ env.short_sha }}
           if-no-files-found: error
           path: src/JPEGView.Setup/bin/x64/Release
+
+  # Damaged images in a build that detects memory errors (AddressSanitizer) also when they do not lead to a crash
+  damaged-images:
+    needs: build
+    runs-on: windows-2022
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,read
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Restore built libraries
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'extras/vcpkg-triplets/**', 'extras/vcpkg-ports/**') }}
+          fail-on-cache-miss: true
+
+      - name: Install built libraries
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet --depth 1 origin $baseline
+          git -C $env:VCPKG_INSTALLATION_ROOT checkout --quiet --force $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --overlay-ports=extras/vcpkg-ports
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build with AddressSanitizer
+        shell: pwsh
+        env:
+          # The libraries are built without it, so the container checks must be off
+          CL: /Z7 /D_DISABLE_VECTOR_ANNOTATION /D_DISABLE_STRING_ANNOTATION
+          _LINK_: /DEBUG
+        run: |
+          msbuild src/JPEGView.sln /t:JPEGView /p:Platform=x64 /p:Configuration=Release /p:EnableASAN=true /v:minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\*" -Include clang_rt.asan_dynamic-x86_64.dll, llvm-symbolizer.exe |
+            Copy-Item -Destination src/JPEGView/bin/x64/Release
+
+      - name: Open damaged images
+        shell: pwsh
+        run: ./extras/scripts/damaged-images-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -Seed ${{ github.run_number }}

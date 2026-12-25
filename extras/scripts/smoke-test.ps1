@@ -36,6 +36,13 @@ function Test-Image([string]$Path, [bool]$ExpectImage) {
 		if ($gold) { break }
 		if (-not $ExpectImage -and $i -ge 6) { break }
 	}
+	# A refused image must not keep a thread busy forever
+	if ($good -and -not $ExpectImage) {
+		$p.Refresh(); $before = $p.TotalProcessorTime
+		Start-Sleep -Seconds 1
+		$p.Refresh(); $busy = ($p.TotalProcessorTime - $before).TotalMilliseconds
+		if ($busy -gt 500) { $good = $false; $state += ", still busy ($busy ms per second)" }
+	}
 	if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $name - $state"
 	return $good
@@ -52,6 +59,25 @@ foreach ($f in Get-ChildItem "$PSScriptRoot/../test-images" | Where-Object Exten
 $bad = Join-Path ([IO.Path]::GetTempPath()) 'bad.psd'
 [IO.File]::WriteAllBytes($bad, $psd + [byte[]]::new(64))
 if (-not (Test-Image $bad $false)) { $failed++ }
+
+# PSD with a resource block whose size leads back to the start of the same block
+[byte[]]$psd = 0x38,0x42,0x50,0x53, 0,1, 0,0,0,0,0,0, 0,3, 0,0,0,16, 0,0,0,16, 0,8, 0,3, 0,0,0,0, 0,0,0,64,
+	0x38,0x42,0x49,0x4D, 0,1, 0,0, 0xFF,0xFF,0xFF,0xF4
+$bad = Join-Path ([IO.Path]::GetTempPath()) 'endless.psd'
+[IO.File]::WriteAllBytes($bad, $psd + [byte[]]::new(64))
+if (-not (Test-Image $bad $false)) { $failed++ }
+
+# JPEG with a block that ends far behind the end of the file
+$bad = Join-Path ([IO.Path]::GetTempPath()) 'marker.jpg'
+[IO.File]::WriteAllBytes($bad, [byte[]](0xFF,0xD8,0xFF,0xE0,0xFF,0xF0) + [byte[]]::new(194))
+if (-not (Test-Image $bad $false)) { $failed++ }
+
+# Archives in a path with characters that are not in the code page of Windows
+foreach ($ext in 'cbz', 'cb7') {
+	$archive = Join-Path ([IO.Path]::GetTempPath()) ([regex]::Unescape("\u6f2b\u753b \u7b2c\u4e00\u5377.$ext"))
+	Copy-Item "$PSScriptRoot/../test-images/test.$ext" $archive
+	if (-not (Test-Image $archive $true)) { $failed++ }
+}
 
 # SVG files must not open other files, and must not crash because of their structure
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">{0}</svg>'
@@ -238,6 +264,57 @@ Start-Sleep -Seconds 4
 Save-Screen 'svg'
 $p.Refresh()
 Test-That 'SVG with text is open' ($p.MainWindowTitle -like '*text.svg*') $p.MainWindowTitle
+if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+
+# ---- Saving: existing files are replaced completely or not at all
+$dir = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "jpv-smoke-$PID/save")).FullName
+$photo = "$dir\photo.jpg"
+$target = "$dir\target.png"
+$bmp = [Drawing.Bitmap]::new(320, 160)
+$g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Gold); $g.Dispose()
+$bmp.Save($photo, [Drawing.Imaging.ImageFormat]::Jpeg)
+$bmp.Dispose()
+Set-Content $target 'old content'
+function Get-Size([string]$Path) {
+	try { $i = [Drawing.Image]::FromFile($Path); "$($i.Width)x$($i.Height)"; $i.Dispose() } catch { 'no image' }
+}
+function Test-NoTempFiles([string]$When) {
+	$names = (Get-ChildItem $dir | Sort-Object Name).Name -join ' '
+	Test-That "no temporary files $When" ($names -eq 'photo.jpg target.png') $names
+}
+function Save-As([string]$Path) {
+	Send-Keys '^s'
+	Start-Sleep -Milliseconds 1500
+	Send-Keys "$Path~"
+	Send-Keys '%y' # replace the existing file
+	Start-Sleep -Milliseconds 1500
+}
+$p = Start-Process $Exe -ArgumentList "`"$photo`"" -PassThru
+foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowTitle) { break } }
+[void][Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
+Start-Sleep -Milliseconds 1000
+
+Send-Keys 'r'
+Send-Keys '~'
+Start-Sleep -Milliseconds 1000
+Test-That 'lossless rotation replaces the file' ((Get-Size $photo) -eq '160x320') (Get-Size $photo)
+Save-As $target
+Test-That 'saving replaces the file' ((Get-Size $target) -eq '160x320') (Get-Size $target)
+Test-NoTempFiles 'after saving'
+
+# Another program has the files open
+$hashes = (Get-FileHash $photo, $target).Hash -join ' '
+$locks = $photo, $target | ForEach-Object { [IO.File]::Open($_, 'Open', 'Read', 'Read') }
+Send-Keys 'r'
+Send-Keys '~'
+Start-Sleep -Milliseconds 1000
+Save-Screen 'save-failed'
+Send-Keys '~' # error message
+Save-As $target
+Send-Keys '~'
+$locks | ForEach-Object { $_.Dispose() }
+Test-That 'files are unchanged when they can not be replaced' ($hashes -eq ((Get-FileHash $photo, $target).Hash -join ' '))
+Test-NoTempFiles 'after errors'
 if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 
 if ($failed) { throw "$failed check(s) failed" }
