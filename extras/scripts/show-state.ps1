@@ -10,7 +10,7 @@ if ($Process.HasExited) {
 		ForEach-Object { Write-Host ($_.Message -replace '\s*\r?\n\s*', ' | ') }
 	if ($Exe -and (Test-Path $cdb)) {
 		$log = [IO.Path]::GetTempFileName()
-		$debugger = Start-Process $cdb -ArgumentList "-g -G -y `"$(Split-Path $Exe)`" -logo $log -c `".exr -1; kc 40; q`" `"$Exe`" $Arguments" -PassThru
+		$debugger = Start-Process $cdb -ArgumentList "-g -G -xd av -y `"$(Split-Path $Exe)`" -logo $log -c `".exr -1; kc 40; q`" `"$Exe`" $Arguments" -PassThru
 		if (-not $debugger.WaitForExit(20000)) { $debugger.Kill($true) }
 		Get-Content $log | Where-Object { $_ -notmatch 'NatVis|ModLoad|Extension' } | Select-Object -Last 70 | Out-Host
 	}

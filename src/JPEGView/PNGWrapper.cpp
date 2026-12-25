@@ -76,6 +76,14 @@ struct PngReader::png_cache {
 
 PngReader::png_cache PngReader::cache = { 0 };
 
+// libpng calls longjmp by a pointer. The C runtime library excludes longjmp from the functions which may be called that way
+// (Control Flow Guard), Windows would end the program at the first damaged PNG file. So do not use png_jmpbuf().
+[[noreturn]] static void JumpToErrorHandler(jmp_buf buffer, int value)
+{
+	longjmp(buffer, value);
+}
+#define PNG_ERROR_JMPBUF(png_ptr) (*png_set_longjmp_fn((png_ptr), JumpToErrorHandler, sizeof(jmp_buf)))
+
 #ifdef PNG_APNG_SUPPORTED
 void BlendOver(unsigned char** rows_dst, unsigned char** rows_src, unsigned int x, unsigned int y, unsigned int w, unsigned int h)
 {
@@ -115,7 +123,7 @@ void* PngReader::ReadNextFrame(void** exif_chunk, png_uint_32* exif_size)
 {
 	unsigned int j;
 	// libpng reports decoding errors by longjmp; the jmp_buf set in BeginReading belongs to a frame that has already returned
-	if (setjmp(png_jmpbuf(cache.png_ptr)))
+	if (setjmp(PNG_ERROR_JMPBUF(cache.png_ptr)))
 	{
 		DeleteCacheInternal(true);
 		return NULL;
@@ -203,7 +211,7 @@ bool PngReader::BeginReading(void* buffer, size_t sizebytes, bool& outOfMemory)
 	{
 		// don't cache ptrs until image is valid or else causes a double-free later when destroying object in DeleteCacheInternal()
 
-		if (setjmp(png_jmpbuf(png_ptr)))
+		if (setjmp(PNG_ERROR_JMPBUF(png_ptr)))
 		{
 			PngReader::DeleteCache();
             throw std::runtime_error("Image contains errors.");
