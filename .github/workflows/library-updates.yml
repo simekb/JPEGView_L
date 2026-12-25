@@ -1,0 +1,18 @@
+name: Library updates
+
+# Fails if there are newer versions of the image libraries, GitHub then sends a mail. See SECURITY.md.
+# Scheduled workflows run only in the default branch.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 extras/scripts/library-updates.py

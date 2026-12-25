@@ -90,6 +90,7 @@ jobs:
   # Damaged images in a build that detects memory errors (AddressSanitizer) also when they do not lead to a crash
   damaged-images:
     needs: build
+    if: success() || failure()
     runs-on: windows-2022
     env:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,read

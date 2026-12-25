@@ -285,6 +285,7 @@ function Test-NoTempFiles([string]$When) {
 function Save-As([string]$Path) {
 	Send-Keys '^s'
 	Start-Sleep -Milliseconds 1500
+	Save-Screen 'save-dialog'
 	Send-Keys "$Path~"
 	Send-Keys '%y' # replace the existing file
 	Start-Sleep -Milliseconds 1500
@@ -293,8 +294,10 @@ $p = Start-Process $Exe -ArgumentList "`"$photo`"" -PassThru
 foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowTitle) { break } }
 [void][Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
 Start-Sleep -Milliseconds 1000
+Test-That 'photo is open' ([Smoke.Win32]::GetForegroundWindow() -eq $p.MainWindowHandle) $p.MainWindowTitle
 
 Send-Keys 'r'
+Save-Screen 'save-rotate'
 Send-Keys '~'
 Start-Sleep -Milliseconds 1000
 Test-That 'lossless rotation replaces the file' ((Get-Size $photo) -eq '160x320') (Get-Size $photo)

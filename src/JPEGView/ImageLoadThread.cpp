@@ -26,7 +26,7 @@
 #include "DDSWrapper.h"
 #include "SVGWrapper.h"
 #include "MaxImageDef.h"
-#include "zip/zip.h"
+#include <kubazip/zip/zip.h>
 
 using namespace Gdiplus;
 

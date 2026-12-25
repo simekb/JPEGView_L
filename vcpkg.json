@@ -7,6 +7,7 @@
     "7zip",
     "bit7z",
     { "name": "directxtex", "default-features": false },
+    "kubazip",
     "lcms",
     { "name": "libavif", "features": ["dav1d"] },
     { "name": "libheif", "default-features": false, "features": ["dav1d", "libde265"] },
