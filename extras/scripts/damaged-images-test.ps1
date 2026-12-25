@@ -44,7 +44,7 @@ foreach ($show in $shows) {
 	$ended = $show.Process.HasExited
 	$good = -not $ended -and $show.Seen.Count -gt $Seconds / 2
 	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $($show.Seen.Count) damaged images shown, last $($show.Last)$(if ($ended) { ", exit code $($show.Process.ExitCode)" })"
-	if (-not $good) { $failed++ }
+	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process }
 	if (-not $ended) { $show.Process.Kill(); $show.Process.WaitForExit() }
 }
 foreach ($log in Get-ChildItem $root -Filter 'asan*' -File) {
