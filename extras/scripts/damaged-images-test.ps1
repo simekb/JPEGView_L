@@ -26,9 +26,8 @@ $shows = foreach ($n in 1..$Processes) {
 		if ($random.Next(8) -eq 0) { $bytes = $bytes[0..$random.Next(16, $bytes.Length)] }
 		[IO.File]::WriteAllBytes("$dir\$($i.ToString('000'))$($sample.Extension)", $bytes)
 	}
-	$arguments = "`"$dir\001$($samples[1].Extension)`" /slideshow 1"
-	$p = Start-Process $Exe -ArgumentList $arguments -PassThru
-	@{ Process = $p; Arguments = $arguments; Seen = @{}; Last = '' }
+	$p = Start-Process $Exe -ArgumentList "`"$dir\001$($samples[1].Extension)`" /slideshow 1" -PassThru
+	@{ Process = $p; Seen = @{}; Last = '' }
 }
 
 $end = (Get-Date).AddSeconds($Seconds + 15)
@@ -48,7 +47,7 @@ foreach ($show in $shows) {
 	$ended = $show.Process.HasExited
 	$good = -not $ended -and $show.Seen.Count -gt $Seconds / 2
 	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $($show.Seen.Count) damaged images shown, last $($show.Last)$(if ($ended) { ", exit code $($show.Process.ExitCode)" })"
-	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process $Exe $show.Arguments }
+	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process }
 	if (-not $ended) { $show.Process.Kill(); $show.Process.WaitForExit() }
 }
 foreach ($log in Get-ChildItem $root -Filter 'asan*' -File) {

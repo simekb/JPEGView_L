@@ -21,7 +21,7 @@ function Test-Image([string]$Path, [bool]$ExpectImage) {
 	foreach ($i in 1..16) {
 		Start-Sleep -Milliseconds 500
 		$p.Refresh()
-		if ($p.HasExited) { $state = "exited with code $($p.ExitCode)"; $good = $false; break }
+		if ($p.HasExited) { $state = "exited with code $($p.ExitCode)"; $good = $false; & "$PSScriptRoot/show-state.ps1" $p; break }
 		if (-not $p.MainWindowTitle) { continue }
 		$shot = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
 		$g = [Drawing.Graphics]::FromImage($shot)
@@ -307,7 +307,7 @@ foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.Main
 [void][Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
 Start-Sleep -Milliseconds 1000
 Test-That 'photo is open' ([Smoke.Win32]::GetForegroundWindow() -eq $p.MainWindowHandle) $p.MainWindowTitle
-if (-not $p.MainWindowTitle) { & "$PSScriptRoot/show-state.ps1" $p $Exe "`"$photo`"" }
+if (-not $p.MainWindowTitle) { & "$PSScriptRoot/show-state.ps1" $p }
 
 Send-Keys 'r'
 Save-Screen 'save-rotate'

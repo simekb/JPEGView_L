@@ -59,6 +59,8 @@ jobs:
           platform-arch: x64
           build-config: Release
 
+      - uses: ./.github/actions/crash-dumps
+
       - name: Open images of all formats
         shell: pwsh
         run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke -LogScreenshots:$${{ contains(github.event.head_commit.message, '[log-screenshots]') }}
@@ -135,6 +137,8 @@ jobs:
           foreach ($file in 'clang_rt.asan_dynamic-x86_64.dll', 'llvm-symbolizer.exe') {
             Copy-Item "$vs\VC\Tools\MSVC\$version\bin\Hostx64\x64\$file" src/JPEGView/bin/x64/Release
           }
+
+      - uses: ./.github/actions/crash-dumps
 
       - name: Open damaged images
         shell: pwsh
