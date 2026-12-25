@@ -5,6 +5,7 @@
 #include "ProcessParams.h"
 #include "KeyMap.h"
 #include "SettingsProvider.h"
+#include "Theme.h"
 
 static void AddFlagText(CString& sText, LPCTSTR sFlagText, bool bFlag) {
 	sText += sFlagText;
@@ -99,7 +100,6 @@ namespace HelpersGUI {
 	float ScreenScaling = -1.0f;
 
 	HFONT DefaultGUIFont = NULL;
-	HFONT SystemFont = NULL;
 	HFONT DefaultFileNameFont = NULL;
 
 	int ScaleToScreen(int value)
@@ -125,23 +125,16 @@ namespace HelpersGUI {
 		if (DefaultGUIFont == NULL) {
 			DefaultGUIFont = CreateFontFromINIDescription(dc, CSettingsProvider::This().DefaultGUIFont());
 			if (DefaultGUIFont == NULL)
-				DefaultGUIFont = (HFONT)::GetStockObject(DEFAULT_GUI_FONT);
+				DefaultGUIFont = CreateFontFromINIDescription(dc, CString(_T("\"")) + Theme::FontName() + _T("\" 9.0"));
 		}
 		::SelectObject(dc, DefaultGUIFont);
-	}
-
-	void SelectDefaultSystemFont(HDC dc) {
-		if (SystemFont == NULL) {
-			SystemFont = CreateFontFromINIDescription(dc, _T("\"Arial\" 12.0 bold"));
-		}
-		::SelectObject(dc, SystemFont);
 	}
 
 	void SelectDefaultFileNameFont(HDC dc) {
 		if (DefaultFileNameFont == NULL) {
 			DefaultFileNameFont = CreateFontFromINIDescription(dc, CSettingsProvider::This().FileNameFont());
 			if (DefaultFileNameFont == NULL)
-				DefaultFileNameFont = CreateFontFromINIDescription(dc, _T("\"Arial\" 10.0 bold"));
+				DefaultFileNameFont = CreateFontFromINIDescription(dc, CString(_T("\"")) + Theme::FontName() + _T("\" 10.0"));
 		}
 		::SelectObject(dc, DefaultFileNameFont);
 	}

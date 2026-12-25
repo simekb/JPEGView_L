@@ -150,8 +150,17 @@ Send-Keys '{ESC}{ESC}'
 Send-Keys 'e'
 Show-Panel
 Save-Screen 'adjust'
-Test-That 'window gets wide enough for the adjustment panel' ($client[2] -ge 800) "$($client[2])"
+Test-That 'window gets wide enough for the adjustment panel' ($client[2] -ge 880) "$($client[2])"
 Send-Keys 'e'
+Send-Keys '{F2}'
+Show-Panel
+Save-Screen 'info'
+Send-Keys '{F2}'
+Send-Keys '^k'
+Send-Keys 'perspective'
+Send-Keys '~'
+Save-Screen 'perspective'
+Send-Keys '{ESC}'
 
 Send-Keys '^k'
 Save-Screen 'search'

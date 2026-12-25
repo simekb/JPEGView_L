@@ -13,7 +13,7 @@ public:
 	CImageProcPanelCtl(CMainDlg* pMainDlg, CImageProcessingParams* pParams, bool* pEnableLDC, bool* pEnableContrastCorr);
 	virtual ~CImageProcPanelCtl();
 
-	virtual float DimFactor() { return 0.5f; }
+	virtual float DimFactor() { return 0.0f; }
 
 	virtual bool IsVisible() { return m_bVisible && IsActive() && !m_pMainDlg->IsInSlideShowWithTransition() ; }
 	virtual bool IsActive() { return m_bEnabled || m_bPinned; }

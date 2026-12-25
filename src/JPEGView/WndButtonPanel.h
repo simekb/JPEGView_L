@@ -28,9 +28,6 @@ protected:
 
 private:
 	// Painting handlers for the buttons
-	static void PaintMinimizeBtn(void* pContext, const CRect& rect, CDC& dc);
-	static void PaintRestoreBtn(void* pContext, const CRect& rect, CDC& dc);
-	static void PaintCloseBtn(void* pContext, const CRect& rect, CDC& dc);
 
 	CPanel* m_pImageProcPanel;
 	CRect m_clientRect;

@@ -82,6 +82,5 @@ private:
 	void PaintHistogram(CDC & dc, int nXStart, int nYBaseLine);
 
 	static void PaintShowHistogramBtn(void* pContext, const CRect& rect, CDC& dc);
-	static void PaintCloseBtn(void* pContext, const CRect& rect, CDC& dc);
 	static LPCTSTR ShowHistogramTooltip(void* pContext);
 };

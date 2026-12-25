@@ -1,15 +1,15 @@
 #include "StdAfx.h"
 #include "Panel.h"
 #include "HelpersGUI.h"
+#include "Theme.h"
 #include "SettingsProvider.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // CPanel
 /////////////////////////////////////////////////////////////////////////////////////////////
 
-CPanel::CPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, bool bFramed, bool bClickThrough) : m_tooltipMgr(hWnd) {
+CPanel::CPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, bool bClickThrough) : m_tooltipMgr(hWnd) {
 	m_hWnd = hWnd;
-	m_bFramed = bFramed;
 	m_bClickThrough = bClickThrough;
 	m_fDPIScale = HelpersGUI::ScreenScaling;
 	m_pCtrlCaptureMouse = NULL;
@@ -46,8 +46,8 @@ CTextCtrl* CPanel::AddText(int nID, LPCTSTR sTextInit, bool bEditable, TextChang
 	return pTextCtrl;
 }
 
-CURLCtrl* CPanel::AddURL(int nID, LPCTSTR sText, LPCTSTR sURL, bool outlineText, void* pContext) {
-	CURLCtrl* pUrlCtrl = new CURLCtrl(this, sText, sURL, outlineText, pContext);
+CURLCtrl* CPanel::AddURL(int nID, LPCTSTR sText, LPCTSTR sURL, void* pContext) {
+	CURLCtrl* pUrlCtrl = new CURLCtrl(this, sText, sURL, pContext);
 	m_controls[nID] = pUrlCtrl;
 	return pUrlCtrl;
 }
@@ -132,15 +132,13 @@ bool CPanel::MouseCursorCaptured() {
 
 void CPanel::OnPaint(CDC & dc, const CPoint& offset) {
 	RepositionAll();
+	PaintBackground(dc, offset);
 	ControlsIterator iter;
 	for (iter = m_controls.begin( ); iter != m_controls.end( ); iter++ ) {
 		CUICtrl* pCtrl = iter->second;
 		if (pCtrl->IsShown()) {
 			pCtrl->OnPaint(dc, offset);
 		}
-	}
-	if (m_bFramed) {
-		PaintFrameAroundPanel(dc, PanelRect(), offset);
 	}
 }
 
@@ -162,17 +160,8 @@ void CPanel::ReleaseMouse(CUICtrl* pCtrl) {
 	}
 }
 
-void CPanel::PaintFrameAroundPanel(CDC & dc, const CRect& rect, const CPoint& offset) {
-	HPEN hPen = ::CreatePen(PS_SOLID, 1, CSettingsProvider::This().ColorGUI());
-	HPEN hOldPen = dc.SelectPen(hPen);;
-	dc.SelectStockBrush(HOLLOW_BRUSH);
-	CRect rectCopy = rect;
-	rectCopy.OffsetRect(offset);
-	dc.Rectangle(rectCopy);
-	if (HelpersGUI::ScreenScaling >= 2) {
-		rectCopy.DeflateRect(1, 1);
-		dc.Rectangle(rectCopy);
-	}
-	dc.SelectPen(hOldPen);
-	::DeleteObject(hPen);
+void CPanel::PaintBackground(CDC & dc, const CPoint& offset) {
+	CRect rect = PanelRect();
+	rect.OffsetRect(offset);
+	Theme::DrawCard(dc, rect);
 }

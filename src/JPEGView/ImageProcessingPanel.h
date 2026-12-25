@@ -54,6 +54,7 @@ public:
 
 protected:
 	virtual void RepositionAll();
+	virtual void PaintBackground(CDC & dc, const CPoint& offset);
 
 private:
 	void AddSlider(int nID, LPCTSTR sName, double* pdValue, bool* pbEnable, 

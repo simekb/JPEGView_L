@@ -1,7 +1,7 @@
 // DarkMode.cpp : Optional dark mode support for JPEGView
 //
 // All dark mode code is kept in this single file. The INI setting 'DarkMode' selects the behavior:
-// 'auto' (default) follows the Windows color setting, 'true' is always dark, 'false' turns dark mode off.
+// 'auto' follows the Windows color setting, 'true' (default) is always dark, like the panels on the image, 'false' turns dark mode off.
 //
 // Dark mode is applied to the title bar and menus of the main window and to the title bar and the controls of JPEGView's own
 // dialogs. The main window paints its client area itself and is not touched. The common file dialogs (open/save) are drawn by
@@ -17,6 +17,7 @@
 #include "StdAfx.h"
 #include "DarkMode.h"
 #include "SettingsProvider.h"
+#include "Theme.h"
 
 #include <commctrl.h>
 #include <dlgs.h>
@@ -37,9 +38,9 @@ namespace {
 	// Windows 10 version 1903. The uxtheme.dll ordinals used below are only valid starting with this build.
 	const DWORD MIN_WINDOWS_BUILD = 18362;
 
-	const COLORREF DARK_BACKGROUND = RGB(32, 32, 32);
-	const COLORREF DARK_EDIT_BACKGROUND = RGB(45, 45, 48);
-	const COLORREF DARK_TEXT = RGB(230, 230, 230);
+	const COLORREF DARK_BACKGROUND = Theme::SURFACE;
+	const COLORREF DARK_EDIT_BACKGROUND = Theme::FIELD;
+	const COLORREF DARK_TEXT = Theme::TEXT;
 
 	const TCHAR* const DARK_MODE_APPLIED_PROPERTY = _T("JPEGViewDarkModeApplied");
 	const TCHAR* const DARK_MODE_REFRESH_PENDING_PROPERTY = _T("JPEGViewDarkModeRefreshPending");
@@ -183,6 +184,9 @@ namespace {
 		if (FAILED(hResult)) {
 			s_pDwmSetWindowAttribute(hWnd, 19, &bValue, sizeof(bValue));
 		}
+		// DWMWA_CAPTION_COLOR, Windows 11 only. 0xFFFFFFFF is the default color.
+		const COLORREF captionColor = bDark ? Theme::SURFACE : 0xFFFFFFFF;
+		s_pDwmSetWindowAttribute(hWnd, 35, &captionColor, sizeof(captionColor));
 	}
 
 	// Applies the dark color scheme to a rich edit control, including its existing text

@@ -5,7 +5,7 @@
 #include "ProcessParams.h"
 #include "NLS.h"
 
-#define PANEL_BORDER 12
+#define PANEL_BORDER 16
 #define PANEL_GAPTITLE 10
 #define USM_PANEL_ADDX 40
 #define USM_PANEL_GAPSLIDER 7
@@ -17,7 +17,7 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 CUnsharpMaskPanel::CUnsharpMaskPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, 
-									 CPanel* pImageProcPanel, CUnsharpMaskParams* pParams) : CPanel(hWnd, pNotifyMouseCapture, true) {
+									 CPanel* pImageProcPanel, CUnsharpMaskParams* pParams) : CPanel(hWnd, pNotifyMouseCapture) {
 	m_pImageProcPanel = pImageProcPanel;
 	m_clientRect = CRect(0, 0, 0, 0);
 	m_nWidth = 0;

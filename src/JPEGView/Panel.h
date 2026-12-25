@@ -18,10 +18,9 @@ public:
 class CPanel {
 public:
 	// The UI controls are created on the specified window
-	// if bFramed is true, the panel is painted with a frame around its border
 	// if bClickThrough is false, mouse clicks that are not consumed the a UI control are consumed by the panel (if clicked on panel),
 	// if bClickThrough is true they are not consumed by the panel (click through panel)
-	CPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, bool bFramed = false, bool bClickThrough = false);
+	CPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, bool bClickThrough = false);
 	virtual ~CPanel(void);
 
 	// Get size and position of the panel
@@ -67,7 +66,7 @@ protected:
 	CTextCtrl* AddText(int nID, LPCTSTR sTextInit, bool bEditable, TextChangedHandler* textChangedHandler = NULL, void* pContext = NULL);
 
 	// Adds an URL control to the panel.
-	CURLCtrl* AddURL(int nID, LPCTSTR sText, LPCTSTR sURL, bool outlineText, void* pContext = NULL);
+	CURLCtrl* AddURL(int nID, LPCTSTR sText, LPCTSTR sURL, void* pContext = NULL);
 
 	// Adds a button to the panel. The given handler procedure is called when the button is pressed and pContext and the parameter is passed to it.
 	CButtonCtrl* AddButton(int nID, LPCTSTR sButtonText, ButtonPressedHandler* buttonPressedHandler = NULL, void* pContext = NULL, int nParameter = 0);
@@ -81,11 +80,10 @@ protected:
 	// recalculates the layout of the panel, i.e. positions all UI controls
 	virtual void RepositionAll() = 0;
 
-	// Paints a frame around the panel
-	void PaintFrameAroundPanel(CDC & dc, const CRect& rect, const CPoint& offset);
+	// Paints the background below the controls, by default a card with the size of the panel
+	virtual void PaintBackground(CDC & dc, const CPoint& offset);
 
 	HWND m_hWnd;
-	bool m_bFramed;
 	bool m_bClickThrough;
 	float m_fDPIScale;
 	std::map<int, CUICtrl*> m_controls;

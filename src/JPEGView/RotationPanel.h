@@ -16,5 +16,4 @@ public:
 	CButtonCtrl* GetBtnAssistMode() { return GetControl<CButtonCtrl*>(ID_btnAssistMode); }
 private:
 	// Painting handlers for the buttons;
-	static void PaintAssistedModeBtn(void* pContext, const CRect& rect, CDC& dc);
 };

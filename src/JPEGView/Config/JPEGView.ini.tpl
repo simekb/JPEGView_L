@@ -135,13 +135,13 @@ AllowFileDeletion=true
 ;  'zh-tw' Chinese, Traditional (Taiwan)
 Language=auto
 
-; Dark mode for the title bar, the menus and the dialogs of JPEGView [auto/true/false, Default: auto]
+; Dark mode for the title bar, the menus and the dialogs of JPEGView [auto/true/false, Default: true]
 ;  'auto'  Follow the Windows color setting (Settings > Personalization > Colors > Choose your default app mode)
 ;  'true'  Always use dark mode
 ;  'false' Never use dark mode, use the standard Windows (light) window colors
 ; Requires Windows 10 version 1903 or later, the setting is ignored on older Windows versions.
 ; The file open/save dialogs are drawn by Windows and are only dark if Windows uses dark mode too. Changing this setting requires a restart.
-DarkMode=auto
+DarkMode=true
 
 ; Background color, R G B, each component must be in [0..255], e.g. "128 128 128" for a middle gray
 BackgroundColor=0 0 0
@@ -150,7 +150,7 @@ BackgroundColor=0 0 0
 GUIColor=243 242 231
 HighlightColor=255 205 0
 SelectionColor=255 205 0
-SliderColor=255 0 80
+SliderColor=255 205 0
 FileNameColor=255 255 255
 
 ; GUI font, format: "font name" fontSizeInPoints [bold]

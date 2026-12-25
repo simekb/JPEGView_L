@@ -1,25 +1,12 @@
 #pragma once
 
 #include "Panel.h"
+#include "Theme.h"
 
 class CKeyMap;
 
 // Returns the current zoom factor, 1.0 for 100 %
 typedef double ZoomFactorMethod(void* pContext);
-
-// Button on the navigation panel: an antialiased icon (or the current zoom factor) on a rounded rectangle
-class CNavButtonCtrl : public CButtonCtrl {
-public:
-	// sIcon: icon description, see DrawIcon() in NavigationPanel.cpp. If NULL, the zoom factor is displayed as text.
-	CNavButtonCtrl(CPanel* pPanel, const char* sIcon, ZoomFactorMethod* zoomFactorMethod = NULL, void* pZoomFactorContext = NULL);
-
-	virtual void OnPaint(CDC & dc, const CPoint& offset);
-
-private:
-	const char* m_sIcon;
-	ZoomFactorMethod* m_zoomFactorMethod;
-	void* m_pZoomFactorContext;
-};
 
 // Navigation panel containing buttons for quick access to the most important commands.
 // All other commands are accessible with the 'More' button, which opens the context menu.
@@ -61,7 +48,6 @@ public:
 
 	virtual CRect PanelRect();
 	virtual void RequestRepositioning();
-	virtual void OnPaint(CDC & dc, const CPoint& offset);
 
 	bool AdjustMaximalWidth(int nMaxWidth); // return if the width has been adjusted
 
@@ -70,18 +56,21 @@ public:
 
 protected:
 	virtual void RepositionAll();
+	virtual void PaintBackground(CDC & dc, const CPoint& offset);
 
 private:
+	static void PaintZoomFactor(void* pContext, const CRect& rect, CDC& dc);
 	static LPCTSTR ZoomFitToggleTooltip(void* pContext);
 
 	CString GetTooltip(LPCTSTR tooltip, int command);
-	void AddIconButton(int nID, const char* sIcon, LPCTSTR sTooltip);
+	void AddIconButton(int nID, Theme::Icon icon, LPCTSTR sTooltip);
 	void AddGap(int nID, int nGap);
 	int ControlWidth(int nID, CUICtrl* pControl);
 	void SetScaledWidth(float fScale);
 
 	CKeyMap* m_keyMap;
 	DecisionMethod* m_isCurrentImageFitToScreen;
+	ZoomFactorMethod* m_zoomFactorMethod;
 	void* m_pMethodContext;
 	CPanel* m_pImageProcPanel;
 	CRect m_clientRect;

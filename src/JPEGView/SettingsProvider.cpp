@@ -278,7 +278,7 @@ CSettingsProvider::CSettingsProvider(void) {
 	m_colorGUI = GetColor(_T("GUIColor"), RGB(243, 242, 231));
 	m_colorHighlight = GetColor(_T("HighlightColor"), RGB(255, 205, 0));
 	m_colorSelected = GetColor(_T("SelectionColor"), RGB(255, 205, 0));
-	m_colorSlider = GetColor(_T("SliderColor"), RGB(255, 0, 80));
+	m_colorSlider = GetColor(_T("SliderColor"), RGB(255, 205, 0));
 	m_colorFileName = GetColor(_T("FileNameColor"), m_colorGUI);
 	m_colorTransparency = GetColor(_T("TransparencyColor"), m_colorBackground);
 
@@ -360,7 +360,7 @@ CSettingsProvider::CSettingsProvider(void) {
 
 	m_sLanguage = GetString(_T("Language"), _T("auto"));
 
-	CString sDarkMode = GetString(_T("DarkMode"), _T("auto"));
+	CString sDarkMode = GetString(_T("DarkMode"), _T("true"));
 	if (sDarkMode.CompareNoCase(_T("true")) == 0) {
 		m_eDarkMode = DarkMode::DM_On;
 	} else if (sDarkMode.CompareNoCase(_T("false")) == 0) {

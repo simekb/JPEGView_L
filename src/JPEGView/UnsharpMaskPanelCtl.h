@@ -12,7 +12,7 @@ public:
 	CUnsharpMaskPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel);
 	virtual ~CUnsharpMaskPanelCtl();
 
-	virtual float DimFactor() { return 0.5f; }
+	virtual float DimFactor() { return 0.0f; }
 
 	virtual bool IsVisible();
 	virtual bool IsActive();

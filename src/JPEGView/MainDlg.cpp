@@ -10,6 +10,8 @@
 
 #include "MainDlg.h"
 #include "CommandSearchDlg.h"
+#include "MenuPainter.h"
+#include "Theme.h"
 #include "HelpDlg.h"
 #include "FileList.h"
 #include "JPEGProvider.h"
@@ -747,16 +749,13 @@ LRESULT CMainDlg::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, B
 	if (m_bInZooming || m_bShowZoomFactor) {
 		TCHAR buff[32];
 		_stprintf_s(buff, 32, _T("%d %%"), int(m_dZoom*100 + 0.5));
-		dc.SetTextColor(CSettingsProvider::This().ColorGUI());
-		HelpersGUI::SelectDefaultFileNameFont(dc);
-		HelpersGUI::DrawTextBordered(dc, buff, GetZoomTextRect(imageProcessingArea), DT_RIGHT);
+		Theme::DrawTextCard(dc, buff, GetZoomTextRect(imageProcessingArea));
 	}
 
 	if (!m_strToast.IsEmpty())
 	{
-		CRect rectToast(m_clientRect.right/2, 20, m_clientRect.right-30, 80); //left,top,right,btm
-		HelpersGUI::SelectDefaultSystemFont(dc);
-		HelpersGUI::DrawTextBordered(dc, m_strToast.GetString(), &rectToast, DT_RIGHT);
+		const int nBorder = HelpersGUI::ScaleToScreen(20);
+		Theme::DrawTextCard(dc, m_strToast, CRect(nBorder, nBorder, m_clientRect.right - nBorder, nBorder + HelpersGUI::ScaleToScreen(36)));
 	}
 
 	// let crop controller and panels paint its stuff
@@ -876,7 +875,7 @@ LRESULT CMainDlg::OnSize(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& 
 	bool bKeepFitToScreen = !m_bResizeForNewImage && (MaxRatio(m_dZoom, dZoomForFit) < 1.01);
 	this->GetClientRect(&m_clientRect);
 	this->Invalidate(FALSE);
-	if (m_clientRect.Width() < HelpersGUI::ScaleToScreen(800)) {
+	if (m_clientRect.Width() < CImageProcPanelCtl::MinimalClientWidth()) {
 		if (m_pImageProcPanelCtl != NULL) m_pImageProcPanelCtl->SetVisible(false);
 	}
 	if (m_pNavPanelCtl != NULL) {
@@ -1643,6 +1642,20 @@ LRESULT CMainDlg::OnTimer(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL&
 	}
 
 	return 0;
+}
+
+LRESULT CMainDlg::OnMeasureItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM lParam, BOOL& bHandled) {
+	MEASUREITEMSTRUCT* pMeasure = (MEASUREITEMSTRUCT*)lParam;
+	bHandled = pMeasure->CtlType == ODT_MENU;
+	if (bHandled) CMenuPainter::OnMeasureItem(pMeasure);
+	return TRUE;
+}
+
+LRESULT CMainDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM lParam, BOOL& bHandled) {
+	const DRAWITEMSTRUCT* pDraw = (const DRAWITEMSTRUCT*)lParam;
+	bHandled = pDraw->CtlType == ODT_MENU;
+	if (bHandled) CMenuPainter::OnDrawItem(pDraw);
+	return TRUE;
 }
 
 LRESULT CMainDlg::OnContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& /*bHandled*/) {
@@ -4547,7 +4560,7 @@ void CMainDlg::ToggleMonitor() {
 }
 
 CRect CMainDlg::GetZoomTextRect(CRect imageProcessingArea) {
-	int nZoomTextRectBottomOffset = (m_clientRect.Width() < HelpersGUI::ScaleToScreen(800)) ? 25 : ZOOM_TEXT_RECT_OFFSET;
+	int nZoomTextRectBottomOffset = (m_clientRect.Width() < CImageProcPanelCtl::MinimalClientWidth()) ? 25 : ZOOM_TEXT_RECT_OFFSET;
 	int nStartX = imageProcessingArea.right - HelpersGUI::ScaleToScreen(ZOOM_TEXT_RECT_WIDTH + ZOOM_TEXT_RECT_OFFSET);
 	if (m_pImageProcPanelCtl->IsVisible()) {
 		nStartX = max(nStartX, m_pImageProcPanelCtl->GetUnsharpMaskButtonRect().right);
@@ -4706,7 +4719,8 @@ bool CMainDlg::PrepareForModalPanel() {
 
 int CMainDlg::TrackPopupMenu(CPoint pos, HMENU hMenu) {
 	m_bInTrackPopupMenu = true;
-	int nMenuCmd = ::TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD, 
+	CMenuPainter menuPainter(hMenu);
+	int nMenuCmd = ::TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, 
 		pos.x, pos.y, 0, this->m_hWnd, NULL);
 	m_bInTrackPopupMenu = false;
 	return nMenuCmd;

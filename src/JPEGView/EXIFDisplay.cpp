@@ -2,11 +2,12 @@
 #include "EXIFDisplay.h"
 #include "Helpers.h"
 #include "HelpersGUI.h"
+#include "Theme.h"
 #include "HistogramCorr.h"
 #include "NLS.h"
 #include <math.h>
 
-#define BUTTON_SIZE 18
+#define BUTTON_SIZE 22
 #define HISTOGRAM_HEIGHT 50
 #define MAX_WIDTH 320
 #define PREFIX_GAP 10
@@ -21,16 +22,9 @@ static LPTSTR CopyStrAlloc(LPCTSTR str) {
 	return pNewStr;
 }
 
-static CRect InflateRect(const CRect& rect, float fAmount) {
-	CRect r(rect);
-	int nAmount = (int)(fAmount * r.Width());
-	r.InflateRect(-nAmount, -nAmount);
-	return r;
-}
-
-CEXIFDisplay::CEXIFDisplay(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture) : CPanel(hWnd, pNotifyMouseCapture, true, true) {
+CEXIFDisplay::CEXIFDisplay(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture) : CPanel(hWnd, pNotifyMouseCapture, true) {
 	m_bShowHistogram = false;
-	m_nGap = (int)(m_fDPIScale * 10);
+	m_nGap = (int)(m_fDPIScale * 14);
 	m_nTab1 = 0;
 	m_nLineHeight = 0;
 	m_nTitleHeight = 0;
@@ -45,8 +39,8 @@ CEXIFDisplay::CEXIFDisplay(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture)
 	m_pHistogram = NULL;
 
 	AddUserPaintButton(ID_btnShowHideHistogram, &ShowHistogramTooltip, &PaintShowHistogramBtn, NULL, this, this);
-	AddUserPaintButton(ID_btnClose, CNLS::GetString(_T("Close")), &PaintCloseBtn, NULL, this, this);
-	CURLCtrl* pLinkLocation = AddURL(ID_urlLocation, _T(""), _T(""), false);
+	AddUserPaintButton(ID_btnClose, CNLS::GetString(_T("Close")), &Theme::PaintIconButton, NULL, (void*)Theme::ICON_CLOSE, this);
+	CURLCtrl* pLinkLocation = AddURL(ID_urlLocation, _T(""), _T(""));
 	pLinkLocation->SetShow(false, false);
 }
 
@@ -224,6 +218,7 @@ CRect CEXIFDisplay::PanelRect() {
 		}
 
 		int nButtonWidth = (int)(m_fDPIScale * BUTTON_SIZE);
+		nTitleLength += nButtonWidth; // close button
 		bool bNeedsExpansionForButton = (nMaxLength2 - max(nLen1, nLen2)) < nButtonWidth + m_nGap;
 		int nNeededWidthNoBorders = max(nTitleLength, nMaxLength1 + nMaxLength2 + m_nGap) + (bNeedsExpansionForButton ? m_nGap + nButtonWidth : 0);
 		int nExpansionX = 0, nExpansionY = 0;
@@ -269,7 +264,7 @@ void CEXIFDisplay::OnPaint(CDC & dc, const CPoint& offset) {
 		::SelectObject(dc, m_hTitleFont);
 	}
 	::SetBkMode(dc, TRANSPARENT);
-	::SetTextColor(dc, RGB(255, 255, 255));
+	::SetTextColor(dc, Theme::TEXT);
 	if (m_sPrefix != NULL) {
 		::TextOut(dc, nX + m_nGap, nY + m_nGap, m_sPrefix, (int)_tcslen(m_sPrefix));
 	}
@@ -283,7 +278,7 @@ void CEXIFDisplay::OnPaint(CDC & dc, const CPoint& offset) {
 		}
 	}
 
-	::SetTextColor(dc, RGB(243, 242, 231));
+	::SetTextColor(dc, Theme::SECONDARY_TEXT);
 	HelpersGUI::SelectDefaultGUIFont(dc);
 
 	int nRunningY = nY + m_nTitleHeight + m_nGap;
@@ -305,7 +300,7 @@ void CEXIFDisplay::OnPaint(CDC & dc, const CPoint& offset) {
 				pLinkLocation->SetShow(isLinkLocationShown, false);
 				pLinkLocation->SetPosition(CRect(CPoint(nX + m_nGap + m_nTab1 - offset.x, nRunningY - offset.y), pLinkLocation->GetMinSize()));
 				if (isLinkLocationShown) pLinkLocation->OnPaint(dc, offset);
-				::SetTextColor(dc, RGB(243, 242, 231));
+				::SetTextColor(dc, Theme::SECONDARY_TEXT);
 				HelpersGUI::SelectDefaultGUIFont(dc);
 			} else {
 				::TextOut(dc, nX + m_nGap + m_nTab1, nRunningY, iter->Value, (int)_tcslen(iter->Value));
@@ -334,7 +329,7 @@ void CEXIFDisplay::PaintHistogram(CDC & dc, int nXStart, int nYBaseLine) {
 	}
 	double dScaling = (nMaxValue == 0) ? 0.0f : HelpersGUI::ScaleToScreen(HISTOGRAM_HEIGHT) / sqrt((double)nMaxValue);
 
-	HPEN hPen = ::CreatePen(PS_SOLID, 1, RGB(190, 190, 170));
+	HPEN hPen = ::CreatePen(PS_SOLID, 1, Theme::SECONDARY_TEXT);
 	HGDIOBJ hOldPen = ::SelectObject(dc, hPen);
 	int length = HelpersGUI::ScaleToScreen(256);
 	float reductionFactor = 256.0f / length;
@@ -358,57 +353,13 @@ void CEXIFDisplay::RepositionAll() {
 	CUICtrl* pButtonClose = GetControl(ID_btnClose);
 	if (pButtonClose != NULL) {
 		int nButtonSize = (int)(m_fDPIScale * BUTTON_SIZE * 0.9f);
-		pButtonClose->SetPosition(CRect(CPoint(panelRect.right - nButtonSize, panelRect.top), CSize(nButtonSize, nButtonSize)));
-	}
-}
-
-static void PaintShowHistogramBtnOnePass(CDC& dc, const CRect& r, bool bArrowDown) {
-	CPoint p1(r.left + 1, r.top + 1);
-	CPoint p2(r.right, r.top);
-	int nMiddleX = (r.left + r.right) / 2;
-	CPoint p3(nMiddleX, r.top + (r.right - r.left) / 2);
-	if (bArrowDown) {
-		dc.MoveTo(CPoint(p1.x, p3.y));
-		dc.LineTo(CPoint(p3.x, p1.y));
-		dc.MoveTo(CPoint(p3.x, p1.y));
-		dc.LineTo(CPoint(p2.x, p3.y + 1));
-	} else {
-		dc.MoveTo(p1);
-		dc.LineTo(p3);
-		dc.MoveTo(p3);
-		dc.LineTo(p2);
+		pButtonClose->SetPosition(CRect(CPoint(panelRect.right - nButtonSize - HelpersGUI::ScaleToScreen(6), panelRect.top + HelpersGUI::ScaleToScreen(6)), CSize(nButtonSize, nButtonSize)));
 	}
 }
 
 void CEXIFDisplay::PaintShowHistogramBtn(void* pContext, const CRect& rect, CDC& dc) {
 	CEXIFDisplay* pThis = (CEXIFDisplay*)pContext;
-	CRect r = InflateRect(rect, 0.3f);
-	r.OffsetRect(CPoint(0, 1));
-	PaintShowHistogramBtnOnePass(dc, r, pThis->GetShowHistogram());
-	if (HelpersGUI::ScreenScaling >= 2) {
-		r.OffsetRect(0, 1);
-		PaintShowHistogramBtnOnePass(dc, r, pThis->GetShowHistogram());
-	}
-}
-
-static void PaintCloseBtnOnePass(CDC& dc, const CRect& r) {
-	CPoint p1(r.left + 1, r.top + 1);
-	dc.MoveTo(p1);
-	CPoint p2(r.right, r.bottom);
-	dc.LineTo(p2);
-	CPoint p3(r.right - 1, r.top + 1);
-	dc.MoveTo(p3);
-	CPoint p4(r.left, r.bottom);
-	dc.LineTo(p4);
-}
-
-void CEXIFDisplay::PaintCloseBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-	PaintCloseBtnOnePass(dc, r);
-	if (HelpersGUI::ScreenScaling >= 2) {
-		r.OffsetRect(0, 1);
-		PaintCloseBtnOnePass(dc, r);
-	}
+	Theme::PaintIconButton((void*)(pThis->GetShowHistogram() ? Theme::ICON_CHEVRON_UP : Theme::ICON_CHEVRON_DOWN), rect, dc);
 }
 
 LPCTSTR CEXIFDisplay::ShowHistogramTooltip(void* pContext) {

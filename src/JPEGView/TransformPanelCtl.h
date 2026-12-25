@@ -12,7 +12,7 @@ public:
 	CTransformPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel, CTransformPanel* pTransformPanel);
 	virtual ~CTransformPanelCtl();
 
-	virtual float DimFactor() { return 0.5f; }
+	virtual float DimFactor() { return 0.0f; }
 
 	virtual bool IsVisible();
 	virtual bool IsActive();

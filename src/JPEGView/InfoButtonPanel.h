@@ -24,7 +24,6 @@ protected:
 
 private:
 	// Painting handlers for the buttons
-	static void PaintInfoBtn(void* pContext, const CRect& rect, CDC& dc);
 
 	CPanel* m_pImageProcPanel;
 	CRect m_clientRect;

@@ -38,7 +38,7 @@ CImageProcPanelCtl::~CImageProcPanelCtl() {
 }
 
 int CImageProcPanelCtl::MinimalClientWidth() {
-	return HelpersGUI::ScaleToScreen(800);
+	return HelpersGUI::ScaleToScreen(880);
 }
 
 bool CImageProcPanelCtl::CanMakeVisible() {

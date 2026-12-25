@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "GUIControls.h"
 #include "HelpersGUI.h"
+#include "Theme.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // Tooltip support
@@ -31,18 +32,11 @@ const CString& CTooltip::GetTooltip() const {
 void CTooltip::Paint(CDC & dc) const {
 	const CString& sTooltip = GetTooltip();
 	CRect tooltipRect = GetTooltipRect();
-	CBrush brush;
-	DWORD backgroundColor = RGB(0, 0, 0);
-	DWORD foregroundColor = RGB(255, 255, 255);
-	brush.CreateSolidBrush(backgroundColor);
-	dc.SelectBrush(brush);
-	dc.SelectStockPen(WHITE_PEN);
-	dc.Rectangle(tooltipRect.left, tooltipRect.top, tooltipRect.right, tooltipRect.bottom);
-	dc.SetTextColor(foregroundColor);
-	dc.SetBkColor(backgroundColor);
+	Theme::DrawItemBackground(dc, tooltipRect, Theme::BORDER);
+	dc.SetTextColor(Theme::TEXT);
+	dc.SetBkMode(TRANSPARENT);
 	HelpersGUI::SelectDefaultGUIFont(dc);
 	dc.DrawText(sTooltip, sTooltip.GetLength(), tooltipRect, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
-	dc.SelectStockBrush(BLACK_BRUSH);
 }
 
 CRect CTooltip::GetTooltipRect() const {
@@ -62,13 +56,18 @@ CRect CTooltip::CalculateTooltipRect() const {
 	::DrawText(dc, sTooltip, sTooltip.GetLength(), &rectText, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
 	::ReleaseDC(m_hWnd, dc);
 
-	const int BORDERX = HelpersGUI::ScaleToScreen(6);
+	const int BORDERX = HelpersGUI::ScaleToScreen(10);
 	const int BORDERY = HelpersGUI::ScaleToScreen(7);
 	CRect clientRect;
 	::GetClientRect(m_hWnd, &clientRect);
 	CRect boundRect = m_pBoundCtrl->GetPosition();
-	int nLeft = min(clientRect.Width() - rectText.Width() - BORDERX*2, max(0, boundRect.CenterPoint().x - rectText.Width()/2));
-	int nTop = boundRect.bottom + HelpersGUI::ScaleToScreen(6);
+	int nLeft = min(clientRect.Width() - rectText.Width() - BORDERX*2, max(0, boundRect.CenterPoint().x - rectText.Width()/2 - BORDERX));
+	// Below the control, or above it at the bottom of the window
+	const int nHeight = rectText.Height() + BORDERY*2 - 1;
+	int nTop = boundRect.bottom + HelpersGUI::ScaleToScreen(10);
+	if (nTop + nHeight > clientRect.bottom) {
+		nTop = boundRect.top - HelpersGUI::ScaleToScreen(12) - nHeight;
+	}
 	return CRect(nLeft, nTop, nLeft + rectText.Width() + BORDERX*2, nTop + rectText.Height() + BORDERY*2 - 1);
 }
 

@@ -3,6 +3,7 @@
 #include "Panel.h"
 #include "HelpersGUI.h"
 #include "SettingsProvider.h"
+#include "Theme.h"
 #include <math.h>
 
 #define WINPROP_THIS _T("JV_THIS")
@@ -46,12 +47,7 @@ void CUICtrl::OnPaint(CDC & dc, const CPoint& offset) {
 
 	CRect pos(m_position);
 	pos.OffsetRect(offset);
-	PreDraw(dc, pos);
-	pos.OffsetRect(-1, 0); Draw(dc, pos, true);
-	pos.OffsetRect(2, 0); Draw(dc, pos, true);
-	pos.OffsetRect(-1, -1); Draw(dc, pos, true);
-	pos.OffsetRect(0, 2); Draw(dc, pos, true);
-	pos.OffsetRect(0, -1); Draw(dc, pos, false);
+	Draw(dc, pos);
 }
 
 void CUICtrl::SetShow(bool bShow, bool bInvalidate) { 
@@ -71,9 +67,6 @@ void CUICtrl::SetTooltip(LPCTSTR sTooltipText) {
 
 void CUICtrl::SetTooltipHandler(TooltipHandler ttHandler, void* pContext) {
 	m_pPanel->GetTooltipMgr().AddTooltipHandler(this, ttHandler, pContext);
-}
-
-void CUICtrl::PreDraw(CDC & dc, CRect position) {
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -251,7 +244,7 @@ CSize CTextCtrl::GetTextRectangle(HWND hWnd, LPCTSTR sText) {
 	}
 }
 
-void CTextCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
+void CTextCtrl::Draw(CDC & dc, CRect position) {
 	if (m_bBold) {
 		CreateBoldFont(dc);
 		dc.SelectFont(m_hBoldFont);
@@ -259,7 +252,7 @@ void CTextCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
 		HelpersGUI::SelectDefaultGUIFont(dc);
 	}
 	dc.SetBkMode(TRANSPARENT);
-	dc.SetTextColor(bBlack ? 0 : m_bHighlight ? CSettingsProvider::This().ColorHighlight() : CSettingsProvider::This().ColorGUI());
+	dc.SetTextColor(m_bHighlight ? CSettingsProvider::This().ColorHighlight() : CSettingsProvider::This().ColorGUI());
 	unsigned int nAlignment = m_bRightAligned ? DT_RIGHT : DT_LEFT;
 	unsigned int nMultiline = m_bAllowMultiline ? DT_WORDBREAK : DT_SINGLELINE | DT_WORD_ELLIPSIS;
 	unsigned int nFlags = nAlignment | DT_VCENTER | nMultiline | DT_NOPREFIX;
@@ -295,10 +288,9 @@ LRESULT APIENTRY CTextCtrl::EditSubclassProc(HWND hwnd, UINT uMsg, WPARAM wParam
 // CURLCtrl
 /////////////////////////////////////////////////////////////////////////////////////////////
 
-CURLCtrl::CURLCtrl(CPanel* pPanel, LPCTSTR sText, LPCTSTR sURL, bool outlineText, void* pContext) : CTextCtrl(pPanel, sText, false, NULL, pContext)
+CURLCtrl::CURLCtrl(CPanel* pPanel, LPCTSTR sText, LPCTSTR sURL, void* pContext) : CTextCtrl(pPanel, sText, false, NULL, pContext)
 {
 	m_sURL = sURL;
-	m_outlineText = outlineText;
 	m_highlightOnMouseOver = true;
 	m_handCursorSet = false;
 }
@@ -335,12 +327,6 @@ bool CURLCtrl::OnMouseMove(int nX, int nY) {
 
 bool CURLCtrl::MouseCursorCaptured() {
 	return m_handCursorSet;
-}
-
-void CURLCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
-	if (m_outlineText || !bBlack) {
-		CTextCtrl::Draw(dc, position, bBlack);
-	}
 }
 
 void CURLCtrl::NavigateToURL() {
@@ -389,7 +375,7 @@ void CButtonCtrl::SetActive(bool bActive) {
 }
 
 CSize CButtonCtrl::GetMinSize() {
-	return CSize(m_textSize.cx + HelpersGUI::ScaleToScreen(26), m_textSize.cy + HelpersGUI::ScaleToScreen(6));
+	return CSize(m_textSize.cx + HelpersGUI::ScaleToScreen(28), m_textSize.cy + HelpersGUI::ScaleToScreen(10));
 }
 
 bool CButtonCtrl::OnMouseLButton(EMouseEvent eMouseEvent, int nX, int nY) {
@@ -436,37 +422,20 @@ bool CButtonCtrl::OnMouseMove(int nX, int nY) {
 	return false;
 }
 
-void CButtonCtrl::Draw(CDC & dc, CRect position, bool bBlack) {
-	dc.SelectStockBrush(HOLLOW_BRUSH);
-	HPEN hPen, hOldPen;
-	HPEN hPen2 = NULL;
-	if (bBlack) {
-		dc.SelectStockPen(BLACK_PEN);
-	} else {
-		hPen = ::CreatePen(PS_SOLID, 1, (m_bDragging && m_bHighlight) ? CSettingsProvider::This().ColorHighlight() : m_bActive ? CSettingsProvider::This().ColorSelected() : CSettingsProvider::This().ColorGUI());
-		hOldPen = dc.SelectPen(hPen);
+void CButtonCtrl::Draw(CDC & dc, CRect position) {
+	CSettingsProvider& sp = CSettingsProvider::This();
+	const bool bPressed = m_bDragging && m_bHighlight;
+	// Text buttons always have a background, icons only below the mouse
+	if (m_bHighlight || m_paintHandler == NULL) {
+		Theme::DrawItemBackground(dc, position, bPressed || (m_bHighlight && m_paintHandler == NULL) ? Theme::PRESSED : Theme::HOVER);
 	}
-	HelpersGUI::DrawRectangle(dc, position);
-	if (m_sText.GetLength() > 0) {
-		HelpersGUI::SelectDefaultGUIFont(dc);
-		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(bBlack ? 0 : m_bHighlight ? CSettingsProvider::This().ColorHighlight() : m_bActive ? CSettingsProvider::This().ColorSelected() : CSettingsProvider::This().ColorGUI());
-		dc.DrawText(m_sText, m_sText.GetLength(), &position, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_WORD_ELLIPSIS | DT_NOPREFIX);
-	} else if (m_paintHandler != NULL) {
-		if (m_bHighlight && !bBlack) {
-			hPen2 = ::CreatePen(PS_SOLID, 1, CSettingsProvider::This().ColorHighlight());
-			dc.SelectPen(hPen2);
-		}
-		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(bBlack ? 0 : m_bHighlight ? CSettingsProvider::This().ColorHighlight() : m_bActive ? CSettingsProvider::This().ColorSelected() : CSettingsProvider::This().ColorGUI());
+	dc.SetBkMode(TRANSPARENT);
+	dc.SetTextColor(m_bActive ? sp.ColorSelected() : sp.ColorGUI());
+	if (m_paintHandler != NULL) {
 		m_paintHandler(m_pPaintContext, position, dc);
-	}
-	if (!bBlack) {
-		dc.SelectPen(hOldPen);
-		::DeleteObject(hPen);
-		if (hPen2 != NULL) {
-			::DeleteObject(hPen2);
-		}
+	} else {
+		HelpersGUI::SelectDefaultGUIFont(dc);
+		dc.DrawText(m_sText, m_sText.GetLength(), &position, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_WORD_ELLIPSIS | DT_NOPREFIX);
 	}
 }
 
@@ -498,8 +467,8 @@ CSliderDouble::CSliderDouble(CPanel* pPanel, LPCTSTR sName, int nSliderLen, doub
 	CPaintDC dc(m_pPanel->GetHWND());
 	m_nNumberWidth = GetTextRect(dc, _T("--X.XX")).cx;
 	m_textSize = GetTextRect(dc, sName);
-	m_nSliderHeight = m_nNumberWidth/6;
-	m_nCheckHeight = pbEnable ? m_nNumberWidth/3 : 0;
+	m_nSliderHeight = HelpersGUI::ScaleToScreen(7);
+	m_nCheckHeight = pbEnable ? HelpersGUI::ScaleToScreen(15) : 0;
 	m_nNameWidth = pbEnable ? m_textSize.cx + m_nCheckHeight + m_nCheckHeight/2 : m_textSize.cx;
 }
 
@@ -531,8 +500,7 @@ bool CSliderDouble::OnMouseLButton(EMouseEvent eMouseEvent, int nX, int nY) {
 		*m_pEnable = !(*m_pEnable);
 		::InvalidateRect(m_pPanel->GetHWND(), NULL, FALSE); // trigger redraw of window
 	} else if (eMouseEvent == MouseEvent_BtnDblClk) {
-		CRect resetRect(m_sliderRect.left, m_position.top, m_sliderRect.right, m_sliderRect.top);
-		if ((!m_pEnable || *m_pEnable) && resetRect.PtInRect(mousePos)) {
+		if ((!m_pEnable || *m_pEnable) && m_sliderRect.PtInRect(mousePos)) {
 			m_dSavedValue = m_dDefaultValue;
 			SetValue(m_dDefaultValue);
 		}
@@ -571,15 +539,11 @@ bool CSliderDouble::OnMouseMove(int nX, int nY) {
 		if (m_sliderRect.PtInRect(mousePos) && !m_bNumberClicked) {
 			if (!m_bHighlight) {
 				m_bHighlight = true;
-				CRect invRect(&m_sliderRect);
-				invRect.OffsetRect(0, -HelpersGUI::ScaleToScreen(8));
-				::InvalidateRect(m_pPanel->GetHWND(), &invRect, FALSE);
+				::InvalidateRect(m_pPanel->GetHWND(), &m_sliderRect, FALSE);
 			}
 		} else if (m_bHighlight) {
 			m_bHighlight = false;
-			CRect invRect(&m_sliderRect);
-			invRect.OffsetRect(0, -HelpersGUI::ScaleToScreen(8));
-			::InvalidateRect(m_pPanel->GetHWND(), &invRect, FALSE);
+			::InvalidateRect(m_pPanel->GetHWND(), &m_sliderRect, FALSE);
 		}
 		CRect numberRect(m_sliderRect.right + HelpersGUI::ScaleToScreen(2), m_position.top, m_position.right, m_position.bottom);
 		if (numberRect.PtInRect(mousePos)) {
@@ -601,9 +565,12 @@ void CSliderDouble::OnPaint(CDC & dc, const CPoint& offset)  {
 	CUICtrl::OnPaint(dc, offset);
 }
 
-void CSliderDouble::Draw(CDC & dc, CRect position, bool bBlack) {
-	dc.SetTextColor(bBlack ? 0 : m_bHighlightNumber ? CSettingsProvider::This().ColorHighlight() : CSettingsProvider::This().ColorGUI());
+void CSliderDouble::Draw(CDC & dc, CRect position) {
+	CSettingsProvider& sp = CSettingsProvider::This();
+	const bool bEnabled = m_pEnable == NULL || *m_pEnable;
+
 	TCHAR buff[16]; _stprintf_s(buff, 16, _T("%.2f"), *m_pValue);
+	dc.SetTextColor(m_bHighlightNumber ? sp.ColorHighlight() : bEnabled ? Theme::SECONDARY_TEXT : Theme::DISABLED_TEXT);
 	dc.DrawText(buff, (int)_tcslen(buff), &position, DT_VCENTER | DT_SINGLELINE | DT_RIGHT | DT_NOPREFIX);
 
 	if (m_pEnable != NULL) {
@@ -612,90 +579,49 @@ void CSliderDouble::Draw(CDC & dc, CRect position, bool bBlack) {
 		m_checkRectFull = CRect(m_checkRect.left, m_checkRect.top, 
 			m_checkRect.right + m_nCheckHeight/2 + m_nNameWidth, m_checkRect.bottom);
 		m_checkRectFull.OffsetRect(m_pos2Screen.x, m_pos2Screen.y);
-		DrawCheck(dc, m_checkRect, bBlack, m_bHighlightCheck);
+		DrawCheck(dc, m_checkRect);
 		position.left += m_nCheckHeight + m_nCheckHeight/2;
 	}
-	dc.SetTextColor(bBlack ? 0 : CSettingsProvider::This().ColorGUI());
+	dc.SetTextColor(sp.ColorGUI());
 	dc.DrawText(m_sName, (int)_tcslen(m_sName), &position, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 	
 	int nYMid = position.top + ((position.bottom - position.top) >> 1);
 	int nXPos = position.right - m_nNumberWidth;
 	m_nSliderStart = nXPos - m_nSliderLen;
-	DrawRuler(dc, m_nSliderStart, nXPos, nYMid, bBlack, m_bHighlight);
-	m_sliderRect = CRect(m_nSliderStart - m_nSliderHeight, nYMid - HelpersGUI::ScaleToScreen(2), nXPos + m_nSliderHeight, nYMid + m_nSliderHeight + HelpersGUI::ScaleToScreen(8));
+	DrawTrack(dc, m_nSliderStart, nXPos, nYMid, bEnabled);
+	const int nHalfHeight = HelpersGUI::ScaleToScreen(10);
+	m_sliderRect = CRect(m_nSliderStart - m_nSliderHeight, nYMid - nHalfHeight, nXPos + m_nSliderHeight, nYMid + nHalfHeight);
 	m_sliderRect.OffsetRect(m_pos2Screen.x, m_pos2Screen.y);
 }
 
-void CSliderDouble::DrawRuler(CDC & dc, int nXStart, int nXEnd, int nY, bool bBlack, bool bHighlight) {
-	HPEN hPen = 0, hPenRed = 0;
-	if (bBlack) {
-		dc.SelectStockPen(BLACK_PEN);
-	} else {
-		hPen = ::CreatePen(PS_SOLID, 1, bHighlight ? CSettingsProvider::This().ColorHighlight() : CSettingsProvider::This().ColorGUI());
-		hPenRed = ::CreatePen(PS_SOLID, 1, CSettingsProvider::This().ColorSlider());
-		dc.SelectPen(hPen);
+// Line with a round knob. The part between the default value and the current value is colored.
+void CSliderDouble::DrawTrack(CDC & dc, int nXStart, int nXEnd, int nY, bool bEnabled) {
+	const int nHalf = max(1, HelpersGUI::ScaleToScreen(3) / 2);
+	const float fRadius = (float)nHalf;
+	Theme::FillRoundedRect(dc, CRect(nXStart, nY - nHalf, nXEnd, nY + nHalf + 1), fRadius, Theme::PRESSED);
+	if (!bEnabled) {
+		return;
 	}
-	
-	dc.MoveTo(nXStart, nY);
-	dc.LineTo(nXEnd, nY);
-	float fStep = (nXEnd - nXStart)/10.0f;
-	float fX = (float)nXStart;
-	for (int i = 0; i < 11; i++) {
-		int nSub;
-		if (i == 0 || i == 10) nSub = 8;
-		else if (i == 5) nSub = 5;
-		else nSub = 3;
-
-		dc.MoveTo((int)(fX + 0.5f), nY);
-		dc.LineTo((int)(fX + 0.5f), nY  - HelpersGUI::ScaleToScreen(nSub));
-		fX += fStep;
+	const int nKnobPos = ValueToSliderPos(*m_pValue, nXStart, nXEnd);
+	const int nDefaultPos = max(nXStart, min(nXEnd, ValueToSliderPos(m_dDefaultValue, nXStart, nXEnd)));
+	if (nKnobPos != nDefaultPos) {
+		Theme::FillRoundedRect(dc, CRect(min(nKnobPos, nDefaultPos), nY - nHalf, max(nKnobPos, nDefaultPos), nY + nHalf + 1), fRadius,
+			CSettingsProvider::This().ColorSlider());
 	}
-
-	if (m_pEnable == NULL || *m_pEnable) {
-		int nSliderPos = ValueToSliderPos(*m_pValue, nXStart, nXEnd);
-		if (!bBlack) dc.SelectPen(hPenRed);
-		int nYP = nY + HelpersGUI::ScaleToScreen(3);
-		dc.MoveTo(nSliderPos, nYP);
-		dc.LineTo(nSliderPos - m_nSliderHeight, nYP + m_nSliderHeight);
-		dc.LineTo(nSliderPos + m_nSliderHeight, nYP + m_nSliderHeight);
-		dc.LineTo(nSliderPos, nYP);
-	}
-
-	if (!bBlack) {
-		dc.SelectStockPen(BLACK_PEN);
-		::DeleteObject(hPen);
-		::DeleteObject(hPenRed);
-	}
+	const int nKnob = m_bHighlight || m_bDragging ? m_nSliderHeight : m_nSliderHeight - 1;
+	Theme::FillRoundedRect(dc, CRect(nKnobPos - nKnob, nY - nKnob, nKnobPos + nKnob + 1, nY + nKnob + 1), (float)nKnob + 1,
+		m_bHighlight || m_bDragging ? CSettingsProvider::This().ColorHighlight() : Theme::TEXT);
 }
 
-static void DrawCheckOnePass(CDC & dc, const CRect& position) {
-	dc.MoveTo(position.left, position.top + position.Height()/2 - 1);
-	dc.LineTo(position.left + position.Width()/3, position.bottom - 2);
-	dc.LineTo(position.right - 1, position.top - 1);
-}
-
-void CSliderDouble::DrawCheck(CDC & dc, CRect position, bool bBlack, bool bHighlight) {
-	HPEN hPen = 0;
-	if (bBlack) {
-		dc.SelectStockPen(BLACK_PEN);
-	} else {
-		hPen = ::CreatePen(PS_SOLID, 1, bHighlight ? CSettingsProvider::This().ColorHighlight() : CSettingsProvider::This().ColorGUI());
-		dc.SelectPen(hPen);
-	}
-
-	dc.SelectStockBrush(HOLLOW_BRUSH);
-	HelpersGUI::DrawRectangle(dc, position);
+void CSliderDouble::DrawCheck(CDC & dc, CRect position) {
+	const float fRadius = position.Height() * 0.25f;
 	if (*m_pEnable) {
-		DrawCheckOnePass(dc, position);
-		if (HelpersGUI::ScreenScaling >= 2) {
-			position.OffsetRect(1, 0);
-			DrawCheckOnePass(dc, position);
-		}
-	}
-
-	if (!bBlack) {
-		dc.SelectStockPen(BLACK_PEN);
-		::DeleteObject(hPen);
+		Theme::FillRoundedRect(dc, position, fRadius, Theme::Accent());
+		Theme::DrawIcon(dc, Theme::ICON_CHECK, position, position.Height(), Theme::SURFACE);
+	} else {
+		Theme::FillRoundedRect(dc, position, fRadius, m_bHighlightCheck ? Theme::TEXT : Theme::DISABLED_TEXT);
+		position.DeflateRect(1, 1);
+		Theme::FillRoundedRect(dc, position, fRadius, Theme::SURFACE);
 	}
 }
 

@@ -4,13 +4,16 @@
 #include "HelpersGUI.h"
 #include "ProcessParams.h"
 #include "NLS.h"
+#include "Theme.h"
 
 #define SLIDER_WIDTH 130
 #define MIN_SLIDER_WIDTH 40
 #define SLIDER_HEIGHT 30
 #define WIDTH_ADD_PIXELS 43
 #define SLIDER_GAP 23
-#define SCREEN_Y_OFFSET 5
+#define CARD_MARGIN 8 // to the window border
+#define CARD_BORDER_X 18
+#define CARD_BORDER_Y 8
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // static helper functions
@@ -39,7 +42,7 @@ CImageProcessingPanel::CImageProcessingPanel(HWND hWnd, INotifiyMouseCapture* pN
 	DetermineSliderWidth();
 	m_nSliderHeight = (int)(SLIDER_HEIGHT*m_fDPIScale);
 	m_nSliderGap = (int) (SLIDER_GAP*m_fDPIScale);
-	m_nTotalAreaHeight = m_nSliderHeight*3 + SCREEN_Y_OFFSET;
+	m_nTotalAreaHeight = m_nSliderHeight*3 + (int)((2*CARD_BORDER_Y + CARD_MARGIN)*m_fDPIScale);
 	m_sliderAreaRect = CRect(0, 0, 0, 0);
 
 	m_nYStart = 0xFFFF;
@@ -70,7 +73,7 @@ CImageProcessingPanel::CImageProcessingPanel(HWND hWnd, INotifiyMouseCapture* pN
 
 void CImageProcessingPanel::DetermineSliderWidth() {
 	m_nSliderWidth = (int)(SLIDER_WIDTH*m_fDPIScale);
-	int nNeededSpace = (int)(1200*m_fDPIScale);
+	int nNeededSpace = (int)(1240*m_fDPIScale);
 	if (m_clientRect.Width() < nNeededSpace) {
 		int nNeededGain = nNeededSpace - m_clientRect.Width();
 		m_nSliderWidth = m_nSliderWidth - nNeededGain/4;
@@ -131,18 +134,25 @@ void CImageProcessingPanel::AddSlider(int nID, LPCTSTR sName, double* pdValue, b
 	m_nTotalSliders++;
 }
 
+void CImageProcessingPanel::PaintBackground(CDC & dc, const CPoint& offset) {
+	const int nMargin = (int)(CARD_MARGIN*m_fDPIScale);
+	CRect rect = PanelRect();
+	rect.OffsetRect(offset);
+	Theme::DrawCard(dc, CRect(rect.left + nMargin, rect.top, rect.right - nMargin, rect.bottom - nMargin));
+}
+
 void CImageProcessingPanel::RepositionAll() {
-	const int X_OFFSET = 5;
+	const int X_OFFSET = (int)((CARD_MARGIN + CARD_BORDER_X)*m_fDPIScale);
 
 	CRect sliderAreaRect = PanelRect();
 	int nXStart = sliderAreaRect.left + X_OFFSET;
-	int nYStart = sliderAreaRect.top;
+	int nYStart = sliderAreaRect.top + (int)(CARD_BORDER_Y*m_fDPIScale);
 
 	// Place at bottom of window, grouping sliders in three rows and n-columns,
 	// add remaining controls afterwards
 	
 	m_nYStart = nYStart;
-	int nXLimitScreen = sliderAreaRect.right;
+	int nXLimitScreen = sliderAreaRect.right - X_OFFSET;
 	int nX = nXStart, nY = nYStart + 2*m_nSliderHeight;
 	int nSliderIdx = 0;
 	int nTotalSliderIdx = 0;

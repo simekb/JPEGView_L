@@ -3,19 +3,13 @@
 #include "HelpersGUI.h"
 #include "SettingsProvider.h"
 #include "NLS.h"
+#include "Theme.h"
 #include <algorithm>
 #include <dwmapi.h>
 #include <uxtheme.h>
 
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "uxtheme.lib")
-
-// The window is always dark, like the navigation panel. The background colors are the same as in DarkMode.cpp.
-static const COLORREF DARK_BACKGROUND = RGB(32, 32, 32);
-static const COLORREF DARK_FIELD = RGB(45, 45, 48);
-static const COLORREF DARK_TEXT = RGB(242, 242, 240);
-static const COLORREF DARK_SECONDARY_TEXT = RGB(181, 183, 186);
-static const COLORREF DARK_DISABLED_TEXT = RGB(125, 128, 132);
 
 static CString GetMenuText(HMENU hMenu, int nPos) {
 	TCHAR sText[512];
@@ -81,12 +75,12 @@ LRESULT CCommandSearchDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 	m_edit.SubclassWindow(GetDlgItem(IDC_CS_EDIT));
 	m_list = GetDlgItem(IDC_CS_LIST);
 
-	const int nBorder = HelpersGUI::ScaleToScreen(8);
-	const int nEditHeight = HelpersGUI::ScaleToScreen(26);
+	const int nBorder = HelpersGUI::ScaleToScreen(10);
+	const int nEditHeight = HelpersGUI::ScaleToScreen(36); // of the field containing the edit control
 	const int nItemHeight = HelpersGUI::ScaleToScreen(36);
 	auto createFont = [](CFont& font, int nSize) {
 		font.CreateFont(-HelpersGUI::ScaleToScreen(nSize), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_OUTLINE_PRECIS,
-			CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, VARIABLE_PITCH, _T("Segoe UI"));
+			CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, VARIABLE_PITCH, Theme::FontName());
 	};
 	createFont(m_editFont, 17);
 	createFont(m_font, 14);
@@ -94,8 +88,8 @@ LRESULT CCommandSearchDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 	m_edit.SetFont(m_editFont);
 	m_list.SetFont(m_font);
 	m_list.SetItemHeight(0, nItemHeight);
-	m_backgroundBrush.CreateSolidBrush(DARK_BACKGROUND);
-	m_fieldBrush.CreateSolidBrush(DARK_FIELD);
+	m_backgroundBrush.CreateSolidBrush(Theme::SURFACE);
+	m_fieldBrush.CreateSolidBrush(Theme::FIELD);
 	::SetWindowTheme(m_list, L"DarkMode_Explorer", NULL); // scroll bar
 
 	const int DWMWA_CORNERS = 33, DWMWCP_ROUNDED = 2; // Windows 11, ignored by older versions
@@ -117,7 +111,8 @@ LRESULT CCommandSearchDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 	CRect client;
 	GetClientRect(&client);
 	const int nListTop = 2 * nBorder + nEditHeight;
-	m_edit.SetWindowPos(NULL, nBorder, nBorder, client.Width() - 2 * nBorder, nEditHeight, SWP_NOZORDER);
+	const int nInsetX = HelpersGUI::ScaleToScreen(10), nInsetY = HelpersGUI::ScaleToScreen(5);
+	m_edit.SetWindowPos(NULL, nBorder + nInsetX, nBorder + nInsetY, client.Width() - 2 * (nBorder + nInsetX), nEditHeight - 2 * nInsetY, SWP_NOZORDER);
 	m_list.SetWindowPos(NULL, nBorder, nListTop, client.Width() - 2 * nBorder, client.Height() - nListTop - nBorder, SWP_NOZORDER);
 
 	UpdateMatches();
@@ -144,13 +139,19 @@ LRESULT CCommandSearchDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARA
 	CRect rect;
 	GetClientRect(&rect);
 	::FillRect((HDC)wParam, &rect, m_backgroundBrush);
+	CRect field;
+	m_edit.GetWindowRect(&field);
+	ScreenToClient(&field);
+	field.InflateRect(HelpersGUI::ScaleToScreen(10), HelpersGUI::ScaleToScreen(5));
+	Theme::DrawItemBackground((HDC)wParam, field, Theme::FIELD);
 	return TRUE;
 }
 
-LRESULT CCommandSearchDlg::OnCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
-	::SetTextColor((HDC)wParam, DARK_TEXT);
-	::SetBkColor((HDC)wParam, DARK_FIELD);
-	return (LRESULT)(HBRUSH)m_fieldBrush;
+LRESULT CCommandSearchDlg::OnCtlColor(UINT uMsg, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
+	const bool bEdit = uMsg == WM_CTLCOLOREDIT;
+	::SetTextColor((HDC)wParam, Theme::TEXT);
+	::SetBkColor((HDC)wParam, bEdit ? Theme::FIELD : Theme::SURFACE);
+	return (LRESULT)(HBRUSH)(bEdit ? m_fieldBrush : m_backgroundBrush);
 }
 
 LRESULT CCommandSearchDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM lParam, BOOL& /*bHandled*/) {
@@ -158,11 +159,11 @@ LRESULT CCommandSearchDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM l
 	CDCHandle dc(item.hDC);
 	CRect rect(item.rcItem);
 	if (item.itemID >= m_matches.size()) {
-		dc.FillSolidRect(&rect, DARK_FIELD);
+		dc.FillSolidRect(&rect, Theme::SURFACE);
 		if (item.itemID == 0) { // no matches, the list contains a hint
 			HFONT hOldFont = dc.SelectFont(m_font);
 			dc.SetBkMode(TRANSPARENT);
-			dc.SetTextColor(DARK_SECONDARY_TEXT);
+			dc.SetTextColor(Theme::SECONDARY_TEXT);
 			rect.DeflateRect(HelpersGUI::ScaleToScreen(12), 0);
 			dc.DrawText(CNLS::GetString(_T("No matching command")), -1, &rect, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 			dc.SelectFont(hOldFont);
@@ -172,14 +173,17 @@ LRESULT CCommandSearchDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM l
 
 	const SCommand& command = m_commands[m_matches[item.itemID]];
 	const bool bSelected = (item.itemState & ODS_SELECTED) != 0;
-	const COLORREF highlight = CSettingsProvider::This().ColorHighlight();
-	const bool bBright = 3 * GetRValue(highlight) + 6 * GetGValue(highlight) + GetBValue(highlight) > 1280;
-	const COLORREF selectedText = bBright ? RGB(0, 0, 0) : RGB(255, 255, 255);
-	dc.FillSolidRect(&rect, bSelected ? highlight : DARK_FIELD);
+	dc.FillSolidRect(&rect, Theme::SURFACE);
+	if (bSelected) {
+		Theme::DrawItemBackground(dc, rect, Theme::HOVER);
+		// The selection must be visible at a glance, the keyboard controls it
+		CRect mark(rect.left, rect.top + rect.Height() / 4, rect.left + HelpersGUI::ScaleToScreen(3), rect.bottom - rect.Height() / 4);
+		Theme::FillRoundedRect(dc, mark, mark.Width() / 2.0f, Theme::Accent());
+	}
 	dc.SetBkMode(TRANSPARENT);
 	const int nGap = HelpersGUI::ScaleToScreen(12);
 	const UINT nFormat = DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
-	const COLORREF secondary = bSelected ? selectedText : command.bEnabled ? DARK_SECONDARY_TEXT : DARK_DISABLED_TEXT;
+	const COLORREF secondary = command.bEnabled ? Theme::SECONDARY_TEXT : Theme::DISABLED_TEXT;
 	rect.DeflateRect(nGap, 0);
 
 	// shortcut on the right
@@ -194,7 +198,7 @@ LRESULT CCommandSearchDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM l
 	// name, followed by the group
 	dc.SelectFont(m_font);
 	CString sName = command.bChecked ? CString(L"\x2713 ") + command.sName : command.sName;
-	dc.SetTextColor(bSelected && command.bEnabled ? selectedText : command.bEnabled ? DARK_TEXT : secondary);
+	dc.SetTextColor(command.bEnabled ? Theme::TEXT : secondary);
 	text = rect;
 	dc.DrawText(sName, -1, &text, nFormat | DT_CALCRECT);
 	dc.DrawText(sName, -1, &rect, nFormat);
@@ -257,7 +261,7 @@ LRESULT CCommandSearchDlg::OnEditPaint(UINT uMsg, WPARAM wParam, LPARAM lParam, 
 		rect.left += HelpersGUI::ScaleToScreen(2); // do not cover the cursor
 		HFONT hOldFont = dc.SelectFont(m_editFont);
 		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(DARK_SECONDARY_TEXT);
+		dc.SetTextColor(Theme::SECONDARY_TEXT);
 		dc.DrawText(CNLS::GetString(_T("Search commands")), -1, &rect, DT_SINGLELINE | DT_NOPREFIX);
 		dc.SelectFont(hOldFont);
 	}

@@ -108,12 +108,9 @@ public:
 	// Layout rectangle in main window client coordinates
 	void SetPosition(CRect position) { m_position = position; }
 protected:
+	// Called to paint the control.
 	// Top-left position will be different to GetPosition() when drawn to offscreen bitmap
-	virtual void PreDraw(CDC & dc, CRect position);
-	// Called to paint the control. The control is painted totally 5 times, 4 times with bBlack=true
-	// and offsets (+/-1, +/-1) to draw the control 'shadow' (or outline) and once with bBlack=false
-	// to actually draw the control
-	virtual void Draw(CDC & dc, CRect position, bool bBlack) = 0;
+	virtual void Draw(CDC & dc, CRect position) = 0;
 	
 	CPanel* m_pPanel;
 	bool m_bShow;
@@ -136,7 +133,7 @@ public:
 	int GapWidth() { return m_nGap; }
 
 protected:
-	virtual void Draw(CDC & dc, CRect position, bool bBlack) {}
+	virtual void Draw(CDC & dc, CRect position) {}
 private:
 	int m_nGap;
 };
@@ -190,7 +187,7 @@ public:
 	virtual bool OnMouseMove(int nX, int nY);
 
 protected:
-	virtual void Draw(CDC & dc, CRect position, bool bBlack);
+	virtual void Draw(CDC & dc, CRect position);
 
 	bool m_highlightOnMouseOver;
 private:
@@ -219,17 +216,15 @@ private:
 // Control for showing static text representing a clickable link to an URL
 class CURLCtrl : public CTextCtrl {
 public:
-	CURLCtrl(CPanel* pPanel, LPCTSTR sText, LPCTSTR sURL, bool outlineText, void* pContext = NULL);
+	CURLCtrl(CPanel* pPanel, LPCTSTR sText, LPCTSTR sURL, void* pContext = NULL);
 	void SetURL(LPCTSTR sURL);
 public:
 	virtual bool OnMouseLButton(EMouseEvent eMouseEvent, int nX, int nY);
 	virtual bool OnMouseMove(int nX, int nY);
 	virtual bool MouseCursorCaptured();
-	virtual void Draw(CDC & dc, CRect position, bool bBlack);
 private:
 	CString m_sURL;
 	bool m_handCursorSet;
-	bool m_outlineText;
 
 	void NavigateToURL();
 };
@@ -270,7 +265,7 @@ public:
 	virtual bool OnMouseMove(int nX, int nY);
 
 protected:
-	virtual void Draw(CDC & dc, CRect position, bool bBlack);
+	virtual void Draw(CDC & dc, CRect position);
 
 	bool m_bDragging;
 	bool m_bActive;
@@ -308,7 +303,7 @@ public:
 	virtual void OnPaint(CDC & dc, const CPoint& offset);
 
 protected:
-	virtual void Draw(CDC & dc, CRect position, bool bBlack);
+	virtual void Draw(CDC & dc, CRect position);
 
 private:
 	CString m_sName;
@@ -334,8 +329,8 @@ private:
 	bool m_bHighlightNumber;
 	bool m_bAllowPreviewAndReset;
 
-	void DrawRuler(CDC & dc, int nXStart, int nXEnd, int nY, bool bBlack, bool bHighlight);
-	void DrawCheck(CDC & dc, CRect position, bool bBlack, bool bHighlight);
+	void DrawTrack(CDC & dc, int nXStart, int nXEnd, int nY, bool bEnabled);
+	void DrawCheck(CDC & dc, CRect position);
 	void SetValue(double dValue);
 	int ValueToSliderPos(double dValue, int nSliderStart, int nSliderEnd);
 	double SliderPosToValue(int nSliderPos, int nSliderStart, int nSliderEnd);

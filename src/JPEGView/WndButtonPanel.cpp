@@ -3,8 +3,9 @@
 #include "ImageProcessingPanel.h"
 #include "Helpers.h"
 #include "SettingsProvider.h"
+#include "Theme.h"
 
-#define WNDBUTTON_PANEL_HEIGHT 24
+#define WNDBUTTON_PANEL_HEIGHT 34
 #define WNDBUTTON_BORDER 1
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -18,11 +19,11 @@ CWndButtonPanel::CWndButtonPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCa
 	m_nWidth = 0;
 	m_nHeight = (int)(WNDBUTTON_PANEL_HEIGHT*m_fDPIScale);
 
-	CButtonCtrl* pMinimizeBtn = AddUserPaintButton(ID_btnMinimize, (LPCTSTR)NULL, &PaintMinimizeBtn);
+	CButtonCtrl* pMinimizeBtn = AddUserPaintButton(ID_btnMinimize, (LPCTSTR)NULL, &Theme::PaintIconButton, NULL, (void*)Theme::ICON_MINIMIZE);
 	pMinimizeBtn->SetExtendedActiveArea(CRect(0, -2, 0, 0));
-	CButtonCtrl* pRestoreBtn = AddUserPaintButton(ID_btnRestore, (LPCTSTR)NULL, &PaintRestoreBtn);
+	CButtonCtrl* pRestoreBtn = AddUserPaintButton(ID_btnRestore, (LPCTSTR)NULL, &Theme::PaintIconButton, NULL, (void*)Theme::ICON_RESTORE);
 	pRestoreBtn->SetExtendedActiveArea(CRect(0, -2, 0, 0));
-	CButtonCtrl* pCloseBtn = AddUserPaintButton(ID_btnClose, (LPCTSTR)NULL, &PaintCloseBtn);
+	CButtonCtrl* pCloseBtn = AddUserPaintButton(ID_btnClose, (LPCTSTR)NULL, &Theme::PaintIconButton, NULL, (void*)Theme::ICON_CLOSE);
 	pCloseBtn->SetExtendedActiveArea(CRect(0, -2, 2, 0)); // extend to make sure that moving mouse to top, right screen corner closes the application
 }
 
@@ -56,70 +57,3 @@ void CWndButtonPanel::RepositionAll() {
 	}
 }
 
-void CWndButtonPanel::PaintMinimizeBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-	CPoint p1(r.left, r.bottom-1);
-	dc.MoveTo(p1);
-	CPoint p2(r.right, r.bottom-1);
-	dc.LineTo(p2);
-	CPoint p3(r.left, r.bottom);
-	dc.MoveTo(p3);
-	CPoint p4(r.right, r.bottom);
-	dc.LineTo(p4);
-}
-
-void CWndButtonPanel::PaintRestoreBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-	int nXt = rect.left + (int)(rect.Width()*0.7f);
-	int nYt = rect.top + (int)(rect.Height()*0.4f);
-	dc.Rectangle(r.left, nYt, nXt, r.bottom);
-	CPoint p1(r.left+1, nYt+1);
-	dc.MoveTo(p1);
-	CPoint p2(nXt-1, nYt+1);
-	dc.LineTo(p2);
-	int nXm = (r.left + nXt) >> 1;
-	int nYm = (nYt + r.bottom) >> 1;
-	CPoint p11(nXm, r.top);
-	dc.MoveTo(p11);
-	CPoint p12(r.right, r.top);
-	dc.LineTo(p12);
-	CPoint p21(nXm, r.top-1);
-	dc.MoveTo(p21);
-	CPoint p22(r.right, r.top-1);
-	dc.LineTo(p22);
-	CPoint p31(r.right, r.top-1);
-	dc.MoveTo(p31);
-	CPoint p32(r.right, nYm);
-	dc.LineTo(p32);
-	CPoint p41(r.right-2, nYm);
-	dc.LineTo(p41);
-}
-
-void CWndButtonPanel::PaintCloseBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-
-	CPoint p1(r.left, r.top);
-	dc.MoveTo(p1);
-	CPoint p2(r.right, r.bottom);
-	dc.LineTo(p2);
-	CPoint p3(r.right, r.top);
-	dc.MoveTo(p3);
-	CPoint p4(r.left, r.bottom);
-	dc.LineTo(p4);
-	CPoint p11(r.left, r.top+1);
-	dc.MoveTo(p11);
-	CPoint p21(r.right-1, r.bottom);
-	dc.LineTo(p21);
-	CPoint p51(r.left+1, r.top);
-	dc.MoveTo(p51);
-	CPoint p52(r.right, r.bottom-1);
-	dc.LineTo(p52);
-	CPoint p31(r.right, r.top+1);
-	dc.MoveTo(p31);
-	CPoint p41(r.left+1, r.bottom);
-	dc.LineTo(p41);
-	CPoint p61(r.right-1, r.top);
-	dc.MoveTo(p61);
-	CPoint p62(r.left, r.bottom-1);
-	dc.LineTo(p62);
-}

@@ -11,7 +11,7 @@ public:
 	CWndButtonPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel);
 	virtual ~CWndButtonPanelCtl();
 
-	virtual float DimFactor() { return 0.1f; }
+	virtual float DimFactor() { return 0.0f; }
 
 	virtual bool IsVisible();
 	virtual bool IsActive() { return true; }

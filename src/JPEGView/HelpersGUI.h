@@ -36,9 +36,6 @@ namespace HelpersGUI {
 	// Selects the default GUI font into the given DC.
 	void SelectDefaultGUIFont(HDC dc);
 
-	// Selects the default system font into the given DC.
-	void SelectDefaultSystemFont(HDC dc);
-
 	// Selects the default file name font into the given DC.
 	void SelectDefaultFileNameFont(HDC dc);
 

@@ -4,12 +4,13 @@
 #include "Helpers.h"
 #include "HelpersGUI.h"
 #include "NLS.h"
+#include "Theme.h"
 
-#define PANEL_BORDER 12
+#define PANEL_BORDER 16
 #define PANEL_GAPTITLE 10
 #define TRANSFORM_PANEL_WIDTH 385
-#define TRANSFORM_PANEL_HEIGHT 87
-#define TRANSFORM_PANEL_BUTTON_SIZE 21
+#define TRANSFORM_PANEL_HEIGHT 104
+#define TRANSFORM_PANEL_BUTTON_SIZE 28
 #define TRANSFORM_PANEL_GAPBUTTONX1 6
 #define TRANSFORM_PANEL_GAPBUTTONX2 12
 #define TRANSFORM_PANEL_GAPBUTTONGROUPS 24
@@ -19,7 +20,7 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 CTransformPanel::CTransformPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, CPanel* pImageProcPanel, LPCTSTR sTitleText, LPCTSTR sCropTooltipText) 
-: CPanel(hWnd, pNotifyMouseCapture, true) {
+: CPanel(hWnd, pNotifyMouseCapture) {
 	m_pImageProcPanel = pImageProcPanel;
 	m_clientRect = CRect(0, 0, 0, 0);
 	m_nWidth = (int)(TRANSFORM_PANEL_WIDTH*m_fDPIScale);
@@ -30,9 +31,9 @@ CTransformPanel::CTransformPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCa
 	pTitle->SetBold(true);
 	CTextCtrl* pHint = AddText(ID_txtHint, _T(""), false);
 	pHint->SetAllowMultiline(true);
-	AddUserPaintButton(ID_btnShowGrid, CNLS::GetString(_T("Show grid lines")), &PaintShowGridBtn);
-	AddUserPaintButton(ID_btnAutoCrop, sCropTooltipText, &PaintAutoCropBtn);
-	AddUserPaintButton(ID_btnKeepAR, CNLS::GetString(_T("Keep aspect ratio on crop")), &PaintKeepARBtn);
+	AddUserPaintButton(ID_btnShowGrid, CNLS::GetString(_T("Show grid lines")), &Theme::PaintIconButton, NULL, (void*)Theme::ICON_GRID);
+	AddUserPaintButton(ID_btnAutoCrop, sCropTooltipText, &Theme::PaintIconButton, NULL, (void*)Theme::ICON_CROP);
+	AddUserPaintButton(ID_btnKeepAR, CNLS::GetString(_T("Keep aspect ratio on crop")), &Theme::PaintIconButton, NULL, (void*)Theme::ICON_ASPECT_RATIO);
 	AddButton(ID_btnCancel, CNLS::GetString(_T("Cancel")));
 	AddButton(ID_btnReset, CNLS::GetString(_T("Reset")));
 	AddButton(ID_btnApply, CNLS::GetString(_T("Apply")));
@@ -109,35 +110,3 @@ void CTransformPanel::RepositionAll() {
 	GetTextHint()->SetPosition(CRect(topLeft, bottomRight));
 }
 
-void CTransformPanel::PaintShowGridBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.2f);
-
-	int nDelta = r.Width() / 3;
-	dc.MoveTo(r.left + nDelta, r.top);
-	dc.LineTo(r.left + nDelta, r.bottom);
-	dc.MoveTo(r.left + nDelta*2, r.top);
-	dc.LineTo(r.left + nDelta*2, r.bottom);
-	dc.MoveTo(r.left, r.top + nDelta);
-	dc.LineTo(r.right, r.top + nDelta);
-	dc.MoveTo(r.left, r.top + nDelta*2);
-	dc.LineTo(r.right, r.top + nDelta*2);
-	dc.Rectangle(r);
-}
-
-void CTransformPanel::PaintAutoCropBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.35f);
-	dc.Rectangle(r);
-	dc.MoveTo(r.left + 1, r.bottom + 2);
-	dc.LineTo(r.left - 3, r.top);
-	dc.LineTo(r.right - 1, r.top - 3);
-	dc.LineTo(r.right + 2, r.bottom - 1);
-	dc.LineTo(r.left + 1, r.bottom + 2);
-}
-
-void CTransformPanel::PaintKeepARBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CFont font;
-	font.CreatePointFont((int)(1200 * rect.Width() / 300 / HelpersGUI::ScreenScaling), _T("Arial"), dc, true, false);
-	HFONT oldFont = dc.SelectFont(font);
-	dc.DrawText(_T("AR"), 2, (LPRECT)&rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
-	dc.SelectFont(oldFont);
-}

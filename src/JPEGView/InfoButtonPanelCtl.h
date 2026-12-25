@@ -11,7 +11,7 @@ public:
 	CInfoButtonPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel);
 	virtual ~CInfoButtonPanelCtl();
 
-	virtual float DimFactor() { return 0.1f; }
+	virtual float DimFactor() { return 0.0f; }
 
 	virtual bool IsVisible();
 	virtual bool IsActive() { return true; }

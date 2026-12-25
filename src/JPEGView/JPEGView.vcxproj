@@ -193,6 +193,8 @@
     <ClCompile Include="HelpDisplayCtl.cpp" />
     <ClCompile Include="CommandSearchDlg.cpp" />
     <ClCompile Include="HelpDlg.cpp" />
+    <ClCompile Include="MenuPainter.cpp" />
+    <ClCompile Include="Theme.cpp" />
     <ClCompile Include="Helpers.cpp" />
     <ClCompile Include="HelpersGUI.cpp" />
     <ClCompile Include="HistogramCorr.cpp" />
@@ -287,6 +289,8 @@
     <ClInclude Include="HelpDisplayCtl.h" />
     <ClInclude Include="CommandSearchDlg.h" />
     <ClInclude Include="HelpDlg.h" />
+    <ClInclude Include="MenuPainter.h" />
+    <ClInclude Include="Theme.h" />
     <ClInclude Include="Helpers.h" />
     <ClInclude Include="HelpersGUI.h" />
     <ClInclude Include="HistogramCorr.h" />
