@@ -72,6 +72,13 @@ $bad = Join-Path ([IO.Path]::GetTempPath()) 'marker.jpg'
 [IO.File]::WriteAllBytes($bad, [byte[]](0xFF,0xD8,0xFF,0xE0,0xFF,0xF0) + [byte[]]::new(194))
 if (-not (Test-Image $bad $false)) { $failed++ }
 
+# Other names of the same formats
+foreach ($names in ('test.heic', 'same.hif'), ('test.jpg', 'same.jpe'), ('anim.png', 'same.apng'), ('test.bmp', 'same.dib'), ('test.dng', 'same.srw')) {
+	$copy = Join-Path ([IO.Path]::GetTempPath()) $names[1]
+	Copy-Item "$PSScriptRoot/../test-images/$($names[0])" $copy
+	if (-not (Test-Image $copy $true)) { $failed++ }
+}
+
 # Files that make the decoders of PNG and JPEG give up at the start and in the middle
 foreach ($part in 'text.png', 'cut.png', 'cut.jpg') {
 	$bad = Join-Path ([IO.Path]::GetTempPath()) $part

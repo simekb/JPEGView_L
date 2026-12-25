@@ -7,6 +7,8 @@ JPEGView Changelog
 - The default of SliderColor has changed to match the other colors
 - Added a window for the most important settings (Ctrl+,). Most changes take effect at once. All other settings are still changed in the INI file
 - New supported file formats: SVG (without animations) and DDS (BC1 - BC7 and uncompressed), only for reading. Other files named in an SVG file are never opened
+- More file endings are known: HIF (HEIF images of cameras), JPE, APNG, DIB and the RAW files SRW (Samsung), RWL (Leica), IIQ (Phase One), FFF (Hasselblad)
+- Fixed crash when opening or passing damaged archives and archives without images
 - Fixed AutoZoomMode and AutoZoomModeFullscreen, the documented values None and BookMode were ignored
 - Fixed long translation files, their last lines were ignored (e.g. Russian, Greek, Tamil)
 - Saving never writes into an existing file any more: the new file is written completely first and then takes its place. Before, the old image was lost if the disk was full or the program or the power failed

@@ -45,7 +45,8 @@ while ((Get-Date) -lt $end -and ($shows | Where-Object { -not $_.Process.HasExit
 $failed = 0
 foreach ($show in $shows) {
 	$ended = $show.Process.HasExited
-	$good = -not $ended -and $show.Seen.Count -gt $Seconds / 2
+	# Files that are refused are not in the title, so the number of images says little. The show must get far, and not hang.
+	$good = -not $ended -and $show.Process.Responding -and $show.Seen.Count -gt 20 -and [int]$show.Last.Substring(0, 3) -gt $Seconds / 2
 	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $($show.Seen.Count) damaged images shown, last $($show.Last)$(if ($ended) { ", exit code $($show.Process.ExitCode)" })"
 	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process }
 	if (-not $ended) { $show.Process.Kill(); $show.Process.WaitForExit() }
