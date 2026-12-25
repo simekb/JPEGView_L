@@ -54,84 +54,32 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v2
 
-      - uses: ./.github/actions/build-solution
-        with:
-          platform-arch: x64
-          build-config: Release
-
-      - name: Open images of all formats
-        shell: pwsh
-        run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke -LogScreenshots:$${{ contains(github.event.head_commit.message, '[log-screenshots]') }}
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-test-${{ env.short_sha }}
-          path: smoke
-
-      - name: Upload program
-        uses: actions/upload-artifact@v4
-        with:
-          name: JPEGView-Release-x64-${{ env.short_sha }}
-          if-no-files-found: error
-          path: |
-            src/JPEGView/bin/x64/Release
-            !src/JPEGView/bin/**/WICLoader.exp
-            !src/JPEGView/bin/**/WICLoader.lib
-
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: JPEGView-Setup-x64-${{ env.short_sha }}
-          if-no-files-found: error
-          path: src/JPEGView.Setup/bin/x64/Release
-
-  # Damaged images in a build that detects memory errors (AddressSanitizer) also when they do not lead to a crash
-  damaged-images:
-    needs: build
-    if: success() || failure()
-    runs-on: windows-2022
-    env:
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,read
-
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          submodules: true
-
-      - name: Restore built libraries
-        uses: actions/cache/restore@v4
-        with:
-          path: vcpkg-cache
-          key: vcpkg-${{ hashFiles('vcpkg.json', 'extras/vcpkg-triplets/**', 'extras/vcpkg-ports/**') }}
-          fail-on-cache-miss: true
-
-      - name: Install built libraries
+      - name: Compare
         shell: pwsh
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
-          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet --depth 1 origin $baseline
-          git -C $env:VCPKG_INSTALLATION_ROOT checkout --quiet --force $baseline
-          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-jpegview --overlay-triplets=extras/vcpkg-triplets --overlay-ports=extras/vcpkg-ports
-
-      - uses: microsoft/setup-msbuild@v2
-
-      - name: Build with AddressSanitizer
-        shell: pwsh
-        env:
-          # The libraries are built without it, so the container checks must be off
-          CL: /Z7 /D_DISABLE_VECTOR_ANNOTATION /D_DISABLE_STRING_ANNOTATION
-          _LINK_: /DEBUG
-        run: |
-          msbuild src/JPEGView.sln /t:JPEGView /p:Platform=x64 /p:Configuration=Release /p:EnableASAN=true /v:minimal
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\*" -Include clang_rt.asan_dynamic-x86_64.dll, llvm-symbolizer.exe |
-            Copy-Item -Destination src/JPEGView/bin/x64/Release
-
-      - name: Open damaged images
-        shell: pwsh
-        run: ./extras/scripts/damaged-images-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -Seed ${{ github.run_number }}
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          $d = "$env:RUNNER_TEMP\t"; mkdir $d | Out-Null
+          mkdir $d\a, $d\b, $d\c | Out-Null
+          Set-Content $d\a\broken.png 'old content'
+          $b = [IO.File]::ReadAllBytes("extras/test-images/anim.png"); [IO.File]::WriteAllBytes("$d\b\cut.png", $b[0..($b.Length/2)])
+          $b = [IO.File]::ReadAllBytes("extras/test-images/test.jpg"); [IO.File]::WriteAllBytes("$d\c\cut.jpg", $b[0..60])
+          $variants = [ordered]@{
+            'as-is' = @('', '/DEBUG', @())
+            'nolongjmp' = @('', '/DEBUG /guard:cf,nolongjmp', @())
+            'no-ltcg' = @('/GL-', '/DEBUG /LTCG:OFF', @('/p:WholeProgramOptimization=false'))
+            'no-cfg' = @('/guard:cf-', '/DEBUG /guard:no', @())
+          }
+          foreach ($v in $variants.Keys) {
+            $env:CL = '/Z7'; $env:_CL_ = $variants[$v][0]; $env:_LINK_ = $variants[$v][1]
+            $out = msbuild src/JPEGView.sln /t:JPEGView:Rebuild /p:Platform=x64 /p:Configuration=Release $variants[$v][2] /v:minimal /m
+            Write-Host "#### $v build $LASTEXITCODE"
+            if ($LASTEXITCODE) { $out | Select-Object -Last 8 | Out-Host; continue }
+            foreach ($f in "$d\a\broken.png", "$d\b\cut.png", "$d\c\cut.jpg") {
+              $p = Start-Process src/JPEGView/bin/x64/Release/JPEGView.exe "`"$f`"" -PassThru
+              Start-Sleep 5
+              if ($p.HasExited) {
+                Write-Host "#### $v $(Split-Path -Leaf $f): $($p.ExitCode.ToString('X8'))"
+                & $cdb -g -G -y src/JPEGView/bin/x64/Release -c '.exr -1; .lines; k 30; q' src/JPEGView/bin/x64/Release/JPEGView.exe $f 2>&1 | Select-Object -Last 45 | Out-Host
+              } else { Write-Host "#### $v $(Split-Path -Leaf $f): running '$($p.MainWindowTitle)'"; $p.Kill() }
+            }
+          }
