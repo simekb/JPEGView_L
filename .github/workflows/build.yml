@@ -1,0 +1,57 @@
+name: Build x64
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Pinned: newer images ship a Visual Studio without the v143 toolset and its ATL headers
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Release, Debug]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The other submodules hold codec sources, which are not needed because the codecs are linked prebuilt
+      - name: Get WTL
+        run: git submodule update --init deps/WTL-sf
+
+      # Needed for archives and by the installer. The repository does not contain it (*.dll is ignored)
+      - name: Get 7z.dll from the runner
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Force src/JPEGView/bit7z/bin64
+          Copy-Item "$env:ProgramFiles/7-Zip/7z.dll" $dir -ErrorAction Stop
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: ./.github/actions/build-solution
+        with:
+          platform-arch: x64
+          build-config: ${{ matrix.config }}
+
+      - name: Upload program
+        uses: actions/upload-artifact@v4
+        with:
+          name: JPEGView-${{ matrix.config }}-x64-${{ env.short_sha }}
+          if-no-files-found: error
+          path: |
+            src/JPEGView/bin/x64/${{ matrix.config }}
+            !src/JPEGView/bin/**/WICLoader.exp
+            !src/JPEGView/bin/**/WICLoader.lib
+
+      - name: Upload installer
+        if: matrix.config == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: JPEGView-Setup-x64-${{ env.short_sha }}
+          if-no-files-found: error
+          path: src/JPEGView.Setup/bin/x64/Release
