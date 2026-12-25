@@ -8,7 +8,7 @@
     "bit7z",
     "lcms",
     { "name": "libavif", "features": ["dav1d"] },
-    { "name": "libheif", "default-features": false, "features": ["libde265"] },
+    { "name": "libheif", "default-features": false, "features": ["dav1d", "libde265"] },
     { "name": "libjpeg-turbo", "features": ["turbojpeg"] },
     "libjxl",
     { "name": "libpng", "features": ["apng"] },
