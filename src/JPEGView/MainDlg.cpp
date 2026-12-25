@@ -1850,6 +1850,10 @@ HMENU CMainDlg::CreateCommandMenu(bool bTranslate) {
 		if (command.nCommandId == nDeleteCmd && !CSettingsProvider::This().AllowFileDeletion()) continue;
 		CString sText(bTranslate ? CNLS::GetString(command.sText) : command.sText);
 		CString sKey = m_pKeyMap->GetKeyStringForCommand(command.nCommandId);
+		if (sKey.IsEmpty() && command.nCommandId == nDeleteCmd) {
+			// The key is usually mapped to the variant with confirmation
+			sKey = m_pKeyMap->GetKeyStringForCommand(IDM_MOVE_TO_RECYCLE_BIN_CONFIRM);
+		}
 		if (bTranslate && !sKey.IsEmpty()) sText += _T("\t") + sKey;
 		::InsertMenu(hMenuTrackPopup, command.nInsertBefore, MF_BYCOMMAND | MF_STRING | (command.bChecked ? MF_CHECKED : 0) |
 			(command.bEnabled ? MF_ENABLED : MF_GRAYED), command.nCommandId, sText);
