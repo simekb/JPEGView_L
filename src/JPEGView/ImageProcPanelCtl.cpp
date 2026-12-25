@@ -37,8 +37,12 @@ CImageProcPanelCtl::~CImageProcPanelCtl() {
 	m_pImageProcPanel = NULL;
 }
 
+int CImageProcPanelCtl::MinimalClientWidth() {
+	return HelpersGUI::ScaleToScreen(800);
+}
+
 bool CImageProcPanelCtl::CanMakeVisible() {
-	if (m_pMainDlg->ClientRect().Width() < HelpersGUI::ScaleToScreen(800) || m_pMainDlg->GetPanelMgr()->IsModalPanelShown()) {
+	if (m_pMainDlg->ClientRect().Width() < MinimalClientWidth() || m_pMainDlg->GetPanelMgr()->IsModalPanelShown()) {
 		return false;
 	}
 	return true;

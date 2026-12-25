@@ -92,7 +92,6 @@ LRESULT CCommandSearchDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 	createFont(m_font, 14);
 	createFont(m_smallFont, 12);
 	m_edit.SetFont(m_editFont);
-	m_edit.SendMessage(EM_SETCUEBANNER, TRUE, (LPARAM)CNLS::GetString(_T("Search commands")));
 	m_list.SetFont(m_font);
 	m_list.SetItemHeight(0, nItemHeight);
 	m_backgroundBrush.CreateSolidBrush(DARK_BACKGROUND);
@@ -210,6 +209,7 @@ LRESULT CCommandSearchDlg::OnDrawItem(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM l
 }
 
 LRESULT CCommandSearchDlg::OnTextChanged(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/) {
+	m_edit.Invalidate(); // the hint of the empty field
 	UpdateMatches();
 	return 0;
 }
@@ -245,6 +245,23 @@ LRESULT CCommandSearchDlg::OnEditKeyDown(UINT /*uMsg*/, WPARAM wParam, LPARAM /*
 		m_list.SetCurSel(max(0, min((int)m_matches.size() - 1, m_list.GetCurSel() + nDelta)));
 	}
 	return 0;
+}
+
+LRESULT CCommandSearchDlg::OnEditPaint(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /*bHandled*/) {
+	LRESULT nResult = m_edit.DefWindowProc(uMsg, wParam, lParam);
+	if (m_edit.GetWindowTextLength() == 0) {
+		// EM_SETCUEBANNER is not used, its color is fixed and not readable on the dark background
+		CClientDC dc(m_edit);
+		CRect rect;
+		m_edit.GetRect(&rect);
+		rect.left += HelpersGUI::ScaleToScreen(2); // do not cover the cursor
+		HFONT hOldFont = dc.SelectFont(m_editFont);
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(DARK_SECONDARY_TEXT);
+		dc.DrawText(CNLS::GetString(_T("Search commands")), -1, &rect, DT_SINGLELINE | DT_NOPREFIX);
+		dc.SelectFont(hOldFont);
+	}
+	return nResult;
 }
 
 void CCommandSearchDlg::UpdateMatches() {

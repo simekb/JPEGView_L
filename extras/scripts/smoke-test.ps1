@@ -61,6 +61,7 @@ Add-Type -Namespace Smoke -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
 [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, int[] rect);
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, int[] point);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
 '@
 
 function Get-Screen {
@@ -110,11 +111,11 @@ $main = $p.MainWindowHandle
 Start-Sleep -Milliseconds 1000
 
 # The navigation panel is centered above the bottom edge and appears when the mouse is moved
-$client = [int[]]::new(4); [void][Smoke.Win32]::GetClientRect($main, $client)
-$origin = [int[]]::new(2); [void][Smoke.Win32]::ClientToScreen($main, $origin)
-$centerX = $origin[0] + [int]($client[2] / 2)
-$panelY = $origin[1] + $client[3] - 24 - 50
 function Show-Panel {
+	$script:client = [int[]]::new(4); [void][Smoke.Win32]::GetClientRect($main, $client)
+	$origin = [int[]]::new(2); [void][Smoke.Win32]::ClientToScreen($main, $origin)
+	$script:centerX = $origin[0] + [int]($client[2] / 2)
+	$script:panelY = $origin[1] + $client[3] - 24 - 50
 	foreach ($i in 0..12) {
 		[Windows.Forms.Cursor]::Position = [Drawing.Point]::new($centerX - 60 + 5 * $i, $panelY - 60 + 7 * $i)
 		Start-Sleep -Milliseconds 40
@@ -132,10 +133,24 @@ Send-Keys '+{F10}'
 Save-Screen 'menu'
 Test-That 'context menu opens' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
 Send-Keys '{ESC}'
+Test-That 'Esc closes only the context menu' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -eq [IntPtr]::Zero -and -not $p.HasExited)
+
+# Button 'More' at the right end of the navigation panel
+Show-Panel
+[Windows.Forms.Cursor]::Position = [Drawing.Point]::new($centerX + 195, $panelY + 25)
+Start-Sleep -Milliseconds 300
+[Smoke.Win32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+[Smoke.Win32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+Start-Sleep -Milliseconds 700
+Test-That 'button opens the menu' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
+Send-Keys '{UP}{UP}{UP}{RIGHT}'
+Save-Screen 'more'
+Send-Keys '{ESC}{ESC}'
 
 Send-Keys 'e'
 Show-Panel
 Save-Screen 'adjust'
+Test-That 'window gets wide enough for the adjustment panel' ($client[2] -ge 800) "$($client[2])"
 Send-Keys 'e'
 
 Send-Keys '^k'

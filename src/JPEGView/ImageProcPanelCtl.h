@@ -25,6 +25,8 @@ public:
 	// SetPinned() returns false if the window is too narrow for the panel.
 	bool IsPinned() { return m_bPinned; }
 	bool SetPinned(bool bPinned);
+	// Minimal width of the client area of the main window for this panel
+	static int MinimalClientWidth();
 
 	// When pinned, the panel is shown below the navigation panel, else it replaces the navigation panel
 	bool IsCoveringNavPanel() { return IsVisible() && !m_bPinned; }

@@ -29,6 +29,7 @@ public:
 		COMMAND_ID_HANDLER(IDCANCEL, OnCancel)
 	ALT_MSG_MAP(1) // edit control
 		MESSAGE_HANDLER(WM_KEYDOWN, OnEditKeyDown)
+		MESSAGE_HANDLER(WM_PAINT, OnEditPaint)
 	END_MSG_MAP()
 
 private:
@@ -65,6 +66,7 @@ private:
 	LRESULT OnOK(WORD, WORD, HWND, BOOL&);
 	LRESULT OnCancel(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditKeyDown(UINT, WPARAM wParam, LPARAM, BOOL& bHandled);
+	LRESULT OnEditPaint(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL&);
 
 	void AddCommands(HMENU hMenu, HMENU hMenuEnglish, LPCTSTR sGroup, LPCTSTR sGroupEnglish);
 	void UpdateMatches();

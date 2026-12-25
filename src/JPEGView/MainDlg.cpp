@@ -1335,6 +1335,8 @@ LRESULT CMainDlg::OnSysKeyDown(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, 
 	bool bShift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
 	if (wParam == VK_F4) {
 		CleanupAndTerminate();
+	} else if (wParam == VK_F10 && bShift && (::GetKeyState(VK_MENU) & 0x8000) == 0) {
+		ExecuteCommand(IDM_CONTEXT_MENU); // Windows standard, F10 is a system key even without Alt
 	} else {
 		int nCommand = m_pKeyMap->GetCommandIdForKey((int)wParam, true, false, bShift);
 		if (nCommand > 0) {
@@ -1870,6 +1872,20 @@ void CMainDlg::SearchCommand() {
 	if (nCommand > 0) {
 		ExecuteCommand(nCommand);
 	}
+}
+
+void CMainDlg::EnsureClientWidth(int nWidth) {
+	const int nMissing = nWidth - m_clientRect.Width();
+	if (nMissing <= 0 || m_bFullScreenMode || IsZoomed()) {
+		return;
+	}
+	MONITORINFO monitor{ sizeof(MONITORINFO) };
+	::GetMonitorInfo(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
+	CRect rect;
+	GetWindowRect(&rect);
+	const int nNewWidth = rect.Width() + nMissing;
+	const int nLeft = max((int)monitor.rcWork.left, min((int)monitor.rcWork.right - nNewWidth, (int)rect.left - nMissing / 2));
+	SetWindowPos(NULL, nLeft, rect.top, nNewWidth, rect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 double CMainDlg::GetDisplayedZoom(void* pContext) {
@@ -3005,6 +3021,9 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			SearchCommand();
 			break;
 		case IDM_ADJUST_IMAGE:
+			if (!m_pImageProcPanelCtl->IsPinned()) {
+				EnsureClientWidth(CImageProcPanelCtl::MinimalClientWidth());
+			}
 			if (!m_pImageProcPanelCtl->SetPinned(!m_pImageProcPanelCtl->IsPinned())) {
 				SetToast(CNLS::GetString(_T("The window is too narrow for this panel")));
 			}
@@ -3019,9 +3038,9 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			When OnContextMenu() gets called after WM_CONTEXTMENU from the Message Handler, it will receive screen
 			coordinates in LPARAM from the beginning, but when using m_nMouseX/m_nMouseY, we need to convert first.
 			*/
-			int MouseCoordScreen = (m_nMouseX & 0xFFFF) | ((m_nMouseY & 0xFFFF) << 16);
-			::ClientToScreen(this->m_hWnd, (LPPOINT)&MouseCoordScreen);
-			OnContextMenu(0, 0, MouseCoordScreen, bNotUsed);
+			CPoint mousePos(m_nMouseX, m_nMouseY);
+			::ClientToScreen(this->m_hWnd, &mousePos);
+			OnContextMenu(0, 0, MAKELPARAM(mousePos.x, mousePos.y), bNotUsed);
 			}
 			break;
 		case IDM_SET_WALLPAPER_ORIG:
