@@ -136,7 +136,13 @@ void CProcessingThread::StartProcess(CWrappedRequest* pRequest) {
 }
 
 void CProcessingThread::DoProcess(CProcessingRequest* pRequest, int nOffsetY, int nSizeY) {
-	if (!pRequest->ProcessSlice(nOffsetY, nSizeY)) {
+	// An exception that leaves a thread ends the program
+	try {
+		if (!pRequest->ProcessSlice(nOffsetY, nSizeY)) {
+			pRequest->Success = false;
+		}
+	}
+	catch (...) {
 		pRequest->Success = false;
 	}
 }

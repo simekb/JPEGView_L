@@ -138,6 +138,7 @@ private:
 	std::vector<ZipEntry> zipEntries;
 
 	virtual void ProcessRequest(CRequestBase& request);
+	void ProcessRequestUnguarded(CRequestBase& request);
 	virtual void AfterFinishProcess(CRequestBase& request);
 	void DeleteCachedGDIBitmap();
 	void DeleteCachedWebpDecoder();

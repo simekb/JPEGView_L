@@ -317,6 +317,21 @@ void CImageLoadThread::ReleaseFile(LPCTSTR strFileName) {
 
 // Called on the processing thread
 void CImageLoadThread::ProcessRequest(CRequestBase& request) {
+	// An exception that leaves a thread ends the program. An image that can't be read must never do that.
+	try {
+		ProcessRequestUnguarded(request);
+	}
+	catch (...) {
+		if (request.Type != CReleaseFileRequest::ReleaseFileRequest) {
+			CRequest& rq = (CRequest&)request;
+			delete rq.Image;
+			rq.Image = NULL;
+			rq.ExceptionError = true;
+		}
+	}
+}
+
+void CImageLoadThread::ProcessRequestUnguarded(CRequestBase& request) {
 	if (request.Type == CReleaseFileRequest::ReleaseFileRequest) {
 		CReleaseFileRequest& rq = (CReleaseFileRequest&)request;
 		if (rq.FileName == m_sLastFileName) {
@@ -1417,13 +1432,9 @@ Note on "request->FrameIndex":
 		}
 		
 		
-		if (m_nZipCount < 0) {
+		if (m_nZipCount <= 0) { // damaged or no files in it
 			if (zip) {
 				zip_close(zip);
-				zip = NULL;
-			} else if (zip7) {
-				delete zip7;
-				zip7 = NULL;
 			}
 			return;
 		}
@@ -1716,8 +1727,10 @@ Note on "request->FrameIndex":
 			request->ExceptionError = true;
 		}
 
-		if (zip != NULL)
+		if (zip != NULL) {
 			zip_close(zip);
+			zip = NULL; // opened again for the next entry
+		}
 
 
 		if (!bZipBufferHandedOver) {
@@ -1729,11 +1742,6 @@ Note on "request->FrameIndex":
 
 		if (!bSuccess) {
 			//erase non-image entry
-			ZipEntry z = zipEntries.at(nArchiveItemIndex);
-			CString& name = z.name;
-			uint64_t nFileSize = z.size;
-			
-		
 			zipEntries.erase(zipEntries.begin() + nArchiveItemIndex);
 			if ((--m_nZipCount <= 0) || (nArchiveItemIndex >= m_nZipCount)) {
 				break; //abort

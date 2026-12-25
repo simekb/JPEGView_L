@@ -91,6 +91,26 @@ foreach ($ext in 'cbz', 'cb7') {
 	if (-not (Test-Image $archive $true)) { $failed++ }
 }
 
+# Archives without images, damaged ones, and one whose first file is empty
+$temp = [IO.Path]::GetTempPath()
+foreach ($ext in 'cbz', 'cb7') {
+	[IO.File]::WriteAllBytes("$temp\cut.$ext", [IO.File]::ReadAllBytes("$PSScriptRoot/../test-images/test.$ext")[0..99])
+	if (-not (Test-Image "$temp\cut.$ext" $false)) { $failed++ }
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+foreach ($name in 'text.cbz', 'first-empty.cbz') {
+	Remove-Item "$temp\$name" -ErrorAction SilentlyContinue
+	$zip = [IO.Compression.ZipFile]::Open("$temp\$name", 'Create')
+	if ($name -eq 'text.cbz') {
+		[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $PSCommandPath, 'readme.txt')
+	} else {
+		[void]$zip.CreateEntry('1.png')
+		[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Resolve-Path "$PSScriptRoot/../test-images/test.png"), '2.png')
+	}
+	$zip.Dispose()
+	if (-not (Test-Image "$temp\$name" ($name -eq 'first-empty.cbz'))) { $failed++ }
+}
+
 # SVG files must not open other files, and must not crash because of their structure
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">{0}</svg>'
 $png = (Resolve-Path "$PSScriptRoot/../test-images/test.png").Path
