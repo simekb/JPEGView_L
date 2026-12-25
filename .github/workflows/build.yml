@@ -11,11 +11,8 @@ permissions:
 jobs:
   build:
     # Pinned: newer images ship a Visual Studio without the v143 toolset and its ATL headers
+    # Release only: the prebuilt bit7z.lib links against the release runtime
     runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        config: [Release, Debug]
 
     steps:
       - uses: actions/checkout@v5
@@ -36,20 +33,30 @@ jobs:
       - uses: ./.github/actions/build-solution
         with:
           platform-arch: x64
-          build-config: ${{ matrix.config }}
+          build-config: Release
+
+      - name: Open an image and take a screenshot
+        shell: pwsh
+        run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-${{ env.short_sha }}
+          path: smoke
 
       - name: Upload program
         uses: actions/upload-artifact@v4
         with:
-          name: JPEGView-${{ matrix.config }}-x64-${{ env.short_sha }}
+          name: JPEGView-Release-x64-${{ env.short_sha }}
           if-no-files-found: error
           path: |
-            src/JPEGView/bin/x64/${{ matrix.config }}
+            src/JPEGView/bin/x64/Release
             !src/JPEGView/bin/**/WICLoader.exp
             !src/JPEGView/bin/**/WICLoader.lib
 
       - name: Upload installer
-        if: matrix.config == 'Release'
         uses: actions/upload-artifact@v4
         with:
           name: JPEGView-Setup-x64-${{ env.short_sha }}

@@ -50,6 +50,12 @@ echo + XCopy LICENSE.txt ...
 xcopy "%PROJECT_DIR%..\..\LICENSE.txt" "%OUT_DIR_FULL_PATH%" /Y /D
 echo ~ ErrorLevel: %ErrorLevel%
 
+REM the installer packages these too, so a plain solution build needs them
+FOR %%F IN (CHANGELOG.txt HowToInstall.txt HowToInstall_ru.txt) DO (
+	echo + XCopy %%F ...
+	xcopy "%PROJECT_DIR%..\..\%%F" "%OUT_DIR_FULL_PATH%" /Y /D
+)
+
 
 REM ----------- COPY DLL FILES -----------
 REM qbnu standardized JPEGView's DLL structure which puts DLLs in either the bin (32-bit) or bin64 (64-bit) folders
