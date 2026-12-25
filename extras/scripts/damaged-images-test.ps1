@@ -7,7 +7,7 @@ $root = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath(
 $samples = Get-ChildItem "$PSScriptRoot/../test-images" | Where-Object Extension -ne '.py' | Sort-Object Name
 $random = [Random]::new($Seed)
 $special = 0, 1, 0x7F, 0x80, 0xFF
-$env:ASAN_OPTIONS = "allocator_may_return_null=1:log_path=$root\asan"
+$env:ASAN_OPTIONS = "allocator_may_return_null=1:log_path='$root\asan'"
 Write-Host "Seed $Seed"
 # Inherited by the program: errors of the loader, such as a missing DLL, end it instead of showing a message
 Add-Type -Namespace Damaged -Name Win32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
@@ -26,8 +26,9 @@ $shows = foreach ($n in 1..$Processes) {
 		if ($random.Next(8) -eq 0) { $bytes = $bytes[0..$random.Next(16, $bytes.Length)] }
 		[IO.File]::WriteAllBytes("$dir\$($i.ToString('000'))$($sample.Extension)", $bytes)
 	}
-	$p = Start-Process $Exe -ArgumentList "`"$dir\001$($samples[1].Extension)`" /slideshow 1" -PassThru
-	@{ Process = $p; Dir = $dir; Seen = @{}; Last = '' }
+	$arguments = "`"$dir\001$($samples[1].Extension)`" /slideshow 1"
+	$p = Start-Process $Exe -ArgumentList $arguments -PassThru
+	@{ Process = $p; Arguments = $arguments; Seen = @{}; Last = '' }
 }
 
 $end = (Get-Date).AddSeconds($Seconds + 15)
@@ -47,7 +48,7 @@ foreach ($show in $shows) {
 	$ended = $show.Process.HasExited
 	$good = -not $ended -and $show.Seen.Count -gt $Seconds / 2
 	Write-Host "$(if ($good) { 'ok  ' } else { 'FAIL' }) $($show.Seen.Count) damaged images shown, last $($show.Last)$(if ($ended) { ", exit code $($show.Process.ExitCode)" })"
-	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process }
+	if (-not $good) { $failed++; & "$PSScriptRoot/show-state.ps1" $show.Process $Exe $show.Arguments }
 	if (-not $ended) { $show.Process.Kill(); $show.Process.WaitForExit() }
 }
 foreach ($log in Get-ChildItem $root -Filter 'asan*' -File) {

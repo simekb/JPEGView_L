@@ -307,7 +307,7 @@ foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.Main
 [void][Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
 Start-Sleep -Milliseconds 1000
 Test-That 'photo is open' ([Smoke.Win32]::GetForegroundWindow() -eq $p.MainWindowHandle) $p.MainWindowTitle
-if (-not $p.MainWindowTitle) { & "$PSScriptRoot/show-state.ps1" $p }
+if (-not $p.MainWindowTitle) { & "$PSScriptRoot/show-state.ps1" $p $Exe "`"$photo`"" }
 
 Send-Keys 'r'
 Save-Screen 'save-rotate'
