@@ -118,7 +118,7 @@ CSettingsProvider::CSettingsProvider(void) {
 	m_bShowJPEGComments = GetBool(_T("ShowJPEGComments"), true);
 	m_bShowBottomPanel = GetBool(_T("ShowBottomPanel"), true);
 	m_bShowZoomNavigator = GetBool(_T("ShowZoomNavigator"), true);
-	m_fBlendFactorNavPanel = (float)GetDouble(_T("BlendFactorNavPanel"), 0.5, 0.0, 1.0);
+	m_fBlendFactorNavPanel = (float)GetDouble(_T("BlendFactorNavPanel"), 0.9, 0.0, 1.0);
 	m_fScaleFactorNavPanel = (float)GetDouble(_T("ScaleFactorNavPanel"), 1.0, 0.8, 2.5);
 
 
@@ -517,7 +517,7 @@ void CSettingsProvider::ReadWriteableINISettings() {
 	m_eAutoZoomMode = GetAutoZoomMode(_T("AutoZoomMode"), Helpers::ZM_FitToScreenNoZoom);
 	m_eAutoZoomModeFullscreen = GetAutoZoomMode(_T("AutoZoomModeFullscreen"), m_eAutoZoomMode);
 	m_bShowNavPanel = GetBool(_T("ShowNavPanel"), true);
-	m_bShowNavPanelFirstLastButtons = GetBool(_T("ShowNavPanelFirstLastButtons"), true);
+	m_bShowNavPanelFirstLastButtons = GetBool(_T("ShowNavPanelFirstLastButtons"), false);
 
 	m_bHQRS = GetBool(_T("HighQualityResampling"), true);
 	m_bDefaultSelectionMode = GetBool(_T("DefaultSelectionMode"), true);	// [GF] Note: This values is missing from SaveSettings().

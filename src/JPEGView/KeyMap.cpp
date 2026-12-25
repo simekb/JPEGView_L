@@ -190,7 +190,7 @@ CKeyMap::CKeyMap() {
 	// no keymap file found from above
 	if (fkm_ptr == NULL) {
 		// default handling
-		AddDefaultEscapeHandling();
+		AddDefaultKeys();
 		return;
 	}
 
@@ -198,7 +198,7 @@ CKeyMap::CKeyMap() {
 	FILE* fsym_ptr = _tfopen(exe_path + KEYMAP_SYMBOLS_FILE_NAME, _T("r"));
 	if (fsym_ptr == NULL) {
 		fclose(fkm_ptr);
-		AddDefaultEscapeHandling();
+		AddDefaultKeys();
 		return;
 	}
 
@@ -253,7 +253,7 @@ CKeyMap::CKeyMap() {
 		m_keyMap[nKeyCode] = nCommandId;
 	}
 
-	AddDefaultEscapeHandling();
+	AddDefaultKeys();
 
 	fclose(fkm_ptr);
 }
@@ -286,10 +286,14 @@ CString CKeyMap::GetShortcutKey(int combinedKeyCode) {
 	return _GetKeyShortcutName(combinedKeyCode);
 }
 
-void CKeyMap::AddDefaultEscapeHandling() {
+void CKeyMap::AddDefaultKeys() {
 	if (m_keyMap.find(VK_ESCAPE) == m_keyMap.end()) {
 		// ESC key not in keymap - map to default command for ESC
 		m_keyMap[VK_ESCAPE] = IDM_DEFAULT_ESC;
+	}
+	// Command search, also for users having a KeyMap.txt that does not contain this command yet
+	if (GetKeyStringForCommand(IDM_COMMAND_SEARCH).IsEmpty() && m_keyMap.find(M_CTRL + 'K') == m_keyMap.end()) {
+		m_keyMap[M_CTRL + 'K'] = IDM_COMMAND_SEARCH;
 	}
 }
 

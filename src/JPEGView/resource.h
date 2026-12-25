@@ -43,6 +43,10 @@
 
 #define IDD_HELP 7000
 
+#define IDD_COMMAND_SEARCH 8000
+#define IDC_CS_EDIT 8001
+#define IDC_CS_LIST 8002
+
 #define IDD_ABOUT 2000
 #define IDC_CLOSE 1001
 #define IDC_JPEGVIEW 1002
@@ -318,6 +322,8 @@
 #define IDM_PAN_RIGHT	15202		// :KeyMap: pan right
 #define IDM_PAN_LEFT	15203		// :KeyMap: pan left
 #define IDM_CONTEXT_MENU	16000		// :KeyMap: display context menu
+#define IDM_COMMAND_SEARCH	16010		// :KeyMap: search all commands
+#define IDM_ADJUST_IMAGE	16020		// :KeyMap: show or hide the panel with the controls to adjust brightness, contrast, colors...
 
 #define IDM_CROP_SEL		20000
 #define IDM_LOSSLESS_CROP_SEL 20010

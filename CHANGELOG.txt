@@ -1,6 +1,10 @@
 JPEGView Changelog
 ******************
 [1.4.0.12] TBD
+- New navigation panel: dark rounded bar with fewer, larger buttons and the zoom factor. It is shown by default now (ShowNavPanel). All other commands are available with the 'More' button
+- Added command search (Ctrl+K): type a part of a command name to find and execute it
+- Shorter context menu, the less frequently used commands are in the submenu 'More'
+- The panel to adjust brightness, contrast, colors... can be opened with the navigation panel or the E key and stays open. The INI setting ShowBottomPanel is not needed for this
 - Fixed issue #43 (Scroll-wheel zoom issue when MouseWheelZoomSpeed is set very low)
 - Updated to library version:
   * libjxl          (2026-11-17)    branch "main"       (v0.13-snapshot-3-ga14f4e0f)

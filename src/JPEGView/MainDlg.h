@@ -229,6 +229,7 @@ public:
 	// pContext is a pointer to the main dialog
 	static void OnExecuteCommand(void* pContext, int nParameter, CButtonCtrl & sender);
 	static bool IsCurrentImageFitToScreen(void* pContext);
+	static double GetDisplayedZoom(void* pContext);
 
 private:
 
@@ -345,6 +346,10 @@ private:
 	bool m_bAlwaysOnTop;
 	bool m_bSelectZoom;  // keeps track of select-to-zoom mode when CTRL+SHIFT+LMouse
 
+	// Creates a menu with all commands in their current state (enabled, checked). Must be destroyed by the caller.
+	// This menu is the single list of commands, the context menu and the command search are derived from it.
+	HMENU CreateCommandMenu(bool bTranslate);
+	void SearchCommand();
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bAfterStartup);
 	void OpenFile(LPCTSTR sFileName, bool bAfterStartup);

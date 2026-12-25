@@ -8,8 +8,7 @@ class CNavigationPanel;
 class CNavigationPanelCtl : public CPanelController
 {
 public:
-	// Sets the pFullScreenMode when corresponding button is pressed
-	CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel, bool* pFullScreenMode);
+	CNavigationPanelCtl(CMainDlg* pMainDlg, CPanel* pImageProcPanel);
 	virtual ~CNavigationPanelCtl();
 
 	// Current blending factor with background, 1 -> fully visible, 0 -> invisible
@@ -38,6 +37,8 @@ public:
 	void HideNavPanelTemporary(bool bForce = false);
 	// Shows the navigation panel when it is blended out (CurrentBlendingFactor zero)
 	void ShowNavPanelTemporary();
+	// Gets the command ID of the file deletion command according to the INI file setting
+	static int GetDeleteCommandId();
 	// Gets managed panel containing the buttons
 	CNavigationPanel* GetNavPanel() { return m_pNavPanel; }
 
@@ -63,6 +64,6 @@ private:
 
 	static void OnGotoImage(void* pContext, int nParameter, CButtonCtrl & sender);
 	static void OnToggleZoomFit(void* pContext, int nParameter, CButtonCtrl & sender);
-	static void OnToggleWindowMode(void* pContext, int nParameter, CButtonCtrl & sender);
+	static void OnMore(void* pContext, int nParameter, CButtonCtrl & sender);
 	static void OnRotate(void* pContext, int nParameter, CButtonCtrl & sender);
 };

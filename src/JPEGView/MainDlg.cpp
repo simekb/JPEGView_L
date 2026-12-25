@@ -9,6 +9,7 @@
 #include <regex>		// used in regex matching language tags like [en], [de]
 
 #include "MainDlg.h"
+#include "CommandSearchDlg.h"
 #include "HelpDlg.h"
 #include "FileList.h"
 #include "JPEGProvider.h"
@@ -445,7 +446,7 @@ LRESULT CMainDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam
 	m_pPanelMgr->AddPanelController(m_pTiltCorrectionPanelCtl);
 
 	// Create navigation panel
-	m_pNavPanelCtl = new CNavigationPanelCtl(this, m_pImageProcPanelCtl->GetPanel(), &m_bFullScreenMode);
+	m_pNavPanelCtl = new CNavigationPanelCtl(this, m_pImageProcPanelCtl->GetPanel());
 	m_pPanelMgr->AddPanelController(m_pNavPanelCtl);
 
 	// Create window button panel (on top, right)
@@ -1667,12 +1668,47 @@ LRESULT CMainDlg::OnContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOO
 		return 1;
 	}
 
+	HMENU hAllCommands = CreateCommandMenu(true);
+	if (hAllCommands == NULL) return 1;
+
+	// The most important commands are moved to the context menu, the other ones remain in the submenu 'More'
+	static const UINT CONTEXT_MENU[] = {
+		IDM_STOP_MOVIE, 0,
+		IDM_OPEN, IDM_FIRST_OPENWITH_CMD, IDM_EXPLORE, 0,
+		IDM_COPY, IDM_SAVE, IDM_PRINT, (UINT)CNavigationPanelCtl::GetDeleteCommandId(), 0,
+		IDM_AUTO_CORRECTION, IDM_ADJUST_IMAGE, IDM_ROTATE_90, IDM_SHOW_FILEINFO, 0,
+		IDM_SORT_NAME, IDM_SLIDESHOW_1, IDM_FIRST_USER_CMD, 0,
+		IDM_COMMAND_SEARCH, IDM_CONTEXT_MENU, IDM_EDIT_USER_CONFIG, 0,
+		IDM_EXIT
+	};
+	HMENU hMenu = ::CreatePopupMenu();
+	for (UINT nCommandId : CONTEXT_MENU) {
+		if (nCommandId == 0) {
+			::AppendMenu(hMenu, MF_SEPARATOR, 0, NULL);
+		} else if (nCommandId == IDM_CONTEXT_MENU) {
+			::AppendMenu(hMenu, MF_POPUP | MF_STRING, (UINT_PTR)hAllCommands, CNLS::GetString(_T("More")));
+		} else {
+			HelpersGUI::MoveMenuItem(hAllCommands, nCommandId, hMenu);
+		}
+	}
+	HelpersGUI::CleanupMenuSeparators(hAllCommands);
+	HelpersGUI::CleanupMenuSeparators(hMenu);
+
+	int nMenuCmd = TrackPopupMenu(CPoint(nX, nY), hMenu);
+	::DestroyMenu(hMenu); // also destroys the submenus
+	ExecuteCommand(nMenuCmd);
+	return 1;
+}
+
+HMENU CMainDlg::CreateCommandMenu(bool bTranslate) {
 	HMENU hMenu = ::LoadMenu(_Module.m_hInst, _T("PopupMenu"));
-	if (hMenu == NULL) return 1;
+	if (hMenu == NULL) return NULL;
 
 	HMENU hMenuTrackPopup = ::GetSubMenu(hMenu, 0);
-	HelpersGUI::TranslateMenuStrings(hMenuTrackPopup, m_pKeyMap);
-	
+	::RemoveMenu(hMenu, 0, MF_BYPOSITION);
+	::DestroyMenu(hMenu);
+	if (bTranslate) HelpersGUI::TranslateMenuStrings(hMenuTrackPopup, m_pKeyMap);
+
 	if (m_pEXIFDisplayCtl->IsActive()) ::CheckMenuItem(hMenuTrackPopup, IDM_SHOW_FILEINFO, MF_CHECKED);
 	if (m_bShowFileName) ::CheckMenuItem(hMenuTrackPopup, IDM_SHOW_FILENAME, MF_CHECKED);
 	if (m_pNavPanelCtl->IsActive()) ::CheckMenuItem(hMenuTrackPopup, IDM_SHOW_NAVPANEL, MF_CHECKED);
@@ -1797,11 +1833,47 @@ LRESULT CMainDlg::OnContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOO
 		::DeleteMenu(hMenuTrackPopup, 0, MF_BYPOSITION);
 	}
 
-	int nMenuCmd = TrackPopupMenu(CPoint(nX, nY), hMenuTrackPopup);
-	ExecuteCommand(nMenuCmd);
+	// Commands which are not in the resource, because the positions of the submenus above are fixed
+	const int nDeleteCmd = CNavigationPanelCtl::GetDeleteCommandId();
+	const struct { UINT nInsertBefore; UINT nCommandId; LPCTSTR sText; bool bChecked; bool bEnabled; } ADDITIONAL_COMMANDS[] = {
+		{ IDM_NEXT, IDM_FIRST, _T("Show first image in folder"), false, true },
+		{ IDM_NEXT, IDM_LAST, _T("Show last image in folder"), false, true },
+		{ IDM_COPY, (UINT)nDeleteCmd, _T("Delete image file"), false, m_pCurrentImage != NULL && !m_pCurrentImage->IsClipboardImage() && !m_bMovieMode },
+		{ IDM_AUTO_CORRECTION, IDM_ADJUST_IMAGE, _T("Adjust image"), m_pImageProcPanelCtl->IsPinned(), m_pCurrentImage != NULL },
+		{ IDM_LDC, IDM_LANDSCAPE_MODE, _T("Landscape picture enhancement mode"), m_bLandscapeMode, m_pCurrentImage != NULL },
+		{ IDM_ZOOM_400, IDM_ZOOM_MODE, _T("Zoom mode (drag mouse to zoom)"), m_bZoomModeOnLeftMouse, m_pCurrentImage != NULL },
+		{ IDM_ABOUT, IDM_COMMAND_SEARCH, _T("Search all commands..."), false, true }
+	};
+	for (const auto& command : ADDITIONAL_COMMANDS) {
+		if (command.nCommandId == nDeleteCmd && !CSettingsProvider::This().AllowFileDeletion()) continue;
+		CString sText(bTranslate ? CNLS::GetString(command.sText) : command.sText);
+		CString sKey = m_pKeyMap->GetKeyStringForCommand(command.nCommandId);
+		if (bTranslate && !sKey.IsEmpty()) sText += _T("\t") + sKey;
+		::InsertMenu(hMenuTrackPopup, command.nInsertBefore, MF_BYCOMMAND | MF_STRING | (command.bChecked ? MF_CHECKED : 0) |
+			(command.bEnabled ? MF_ENABLED : MF_GRAYED), command.nCommandId, sText);
+	}
 
+	return hMenuTrackPopup;
+}
+
+void CMainDlg::SearchCommand() {
+	if (m_pPanelMgr->IsModalPanelShown()) {
+		return;
+	}
+	MouseOn();
+	HMENU hMenu = CreateCommandMenu(true);
+	HMENU hMenuEnglish = CreateCommandMenu(false);
+	CCommandSearchDlg dlg(hMenu, hMenuEnglish);
 	::DestroyMenu(hMenu);
-	return 1;
+	::DestroyMenu(hMenuEnglish);
+	int nCommand = (int)dlg.DoModal(m_hWnd);
+	if (nCommand > 0) {
+		ExecuteCommand(nCommand);
+	}
+}
+
+double CMainDlg::GetDisplayedZoom(void* pContext) {
+	return ((CMainDlg*)pContext)->m_dRealizedZoom;
 }
 
 // Make the text edit control for renaming image colored black/white
@@ -2348,7 +2420,6 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 		case IDM_LANDSCAPE_MODE:
 			m_bLandscapeMode = !m_bLandscapeMode;
 			SetToast(m_bLandscapeMode? _T("Landscape Enhancement: ON") : _T("Landscape Enhancement: OFF"));
-			m_pNavPanelCtl->GetNavPanel()->GetBtnLandscapeMode()->SetActive(m_bLandscapeMode);
 			if (m_bLandscapeMode) {
 				*m_pImageProcParams = _SetLandscapeModeParams(true, *m_pImageProcParams);
 				if (m_pCurrentImage != NULL) {
@@ -2370,7 +2441,6 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_KEEP_PARAMETERS:
 			m_bKeepParams = !m_bKeepParams;
-			m_pNavPanelCtl->GetNavPanel()->GetBtnKeepParams()->SetActive(m_bKeepParams);
 			if (m_bKeepParams) {
 				*m_pImageProcParamsKept = *m_pImageProcParams;
 				m_eProcessingFlagsKept = CreateProcessingFlags(m_bHQResampling, m_bAutoContrast, false, m_bLDC, m_bKeepParams, m_bLandscapeMode);
@@ -2587,7 +2657,6 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_ZOOM_MODE:
 			m_bZoomModeOnLeftMouse = !m_bZoomModeOnLeftMouse;
-			m_pNavPanelCtl->GetNavPanel()->GetBtnZoomMode()->SetActive(m_bZoomModeOnLeftMouse);
 			break;
 		case IDM_AUTO_ZOOM_NONE:
 		case IDM_AUTO_ZOOM_FIT_NO_ZOOM:
@@ -2664,6 +2733,8 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			} else if (m_bShowInfo == true) {
 				m_bShowInfo = false;
 				this->Invalidate(FALSE);
+			} else if (m_pImageProcPanelCtl->IsPinned()) {
+				ExecuteCommand(IDM_ADJUST_IMAGE); // closes the panel
 			} else if (m_bFullScreenMode) {
 				ExecuteCommand(IDM_FULL_SCREEN_MODE);
 			} else {
@@ -2929,6 +3000,16 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 		case IDM_SHARPEN_INC:
 		case IDM_SHARPEN_DEC:
 			AdjustSharpen((nCommand == IDM_SHARPEN_INC) ? SHARPEN_INC : -SHARPEN_INC);
+			break;
+		case IDM_COMMAND_SEARCH:
+			SearchCommand();
+			break;
+		case IDM_ADJUST_IMAGE:
+			if (!m_pImageProcPanelCtl->SetPinned(!m_pImageProcPanelCtl->IsPinned())) {
+				SetToast(CNLS::GetString(_T("The window is too narrow for this panel")));
+			}
+			m_pNavPanelCtl->GetNavPanel()->GetBtnAdjust()->SetActive(m_pImageProcPanelCtl->IsPinned());
+			this->Invalidate(FALSE);
 			break;
 		case IDM_CONTEXT_MENU:
 			{

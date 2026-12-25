@@ -204,6 +204,46 @@ namespace HelpersGUI {
 		}
 	}
 
+	// Position of the item with the given command ID or of the submenu containing it, -1 if not found
+	static int FindMenuItem(HMENU hMenu, UINT nCommandId) {
+		int nCount = ::GetMenuItemCount(hMenu);
+		for (int i = 0; i < nCount; i++) {
+			HMENU hSubMenu = ::GetSubMenu(hMenu, i);
+			if ((hSubMenu != NULL) ? (FindMenuItem(hSubMenu, nCommandId) >= 0) : (::GetMenuItemID(hMenu, i) == nCommandId)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	void MoveMenuItem(HMENU hFrom, UINT nCommandId, HMENU hTo) {
+		int nPos = FindMenuItem(hFrom, nCommandId);
+		if (nPos < 0) {
+			return;
+		}
+		TCHAR sText[512];
+		MENUITEMINFO info{ 0 };
+		info.cbSize = sizeof(MENUITEMINFO);
+		info.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING;
+		info.dwTypeData = sText;
+		info.cch = 512;
+		if (::GetMenuItemInfo(hFrom, nPos, TRUE, &info) && ::InsertMenuItem(hTo, ::GetMenuItemCount(hTo), TRUE, &info)) {
+			::RemoveMenu(hFrom, nPos, MF_BYPOSITION); // does not destroy the submenu
+		}
+	}
+
+	void CleanupMenuSeparators(HMENU hMenu) {
+		bool bNextIsSeparator = true; // also remove a separator at the end
+		for (int i = ::GetMenuItemCount(hMenu) - 1; i >= 0; i--) {
+			bool bSeparator = (::GetMenuState(hMenu, i, MF_BYPOSITION) & MF_SEPARATOR) != 0 && ::GetSubMenu(hMenu, i) == NULL;
+			if (bSeparator && (bNextIsSeparator || i == 0)) {
+				::DeleteMenu(hMenu, i, MF_BYPOSITION);
+			} else {
+				bNextIsSeparator = bSeparator;
+			}
+		}
+	}
+
 	void DrawTextBordered(CDC& dc, LPCTSTR sText, const CRect& rect, UINT nFormat) {
 		COLORREF oldColor = dc.SetTextColor(RGB(0, 0, 0));
 		CRect textRect = rect;

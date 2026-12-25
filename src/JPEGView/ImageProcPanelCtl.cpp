@@ -23,6 +23,7 @@ CImageProcPanelCtl::CImageProcPanelCtl(CMainDlg* pMainDlg, CImageProcessingParam
 : CPanelController(pMainDlg, false) {
 	m_bEnabled = CSettingsProvider::This().ShowBottomPanel();
 	m_bVisible = false;
+	m_bPinned = false;
 	m_nOldMouseY = 0;
 	m_pPanel = m_pImageProcPanel = new CImageProcessingPanel(pMainDlg->GetHWND(), this, pParams, pEnableLDC, pEnableContrastCorr);
 	m_pImageProcPanel->GetBtnUnsharpMask()->SetButtonPressedHandler(&OnUnsharpMask, this);
@@ -46,19 +47,36 @@ bool CImageProcPanelCtl::CanMakeVisible() {
 void CImageProcPanelCtl::SetVisible(bool bVisible) {
 	if (m_bVisible != bVisible) {
 		m_bVisible = bVisible;
-		if (m_bEnabled) {
+		if (IsActive()) {
 			m_pMainDlg->InvalidateRect(PanelRect(), FALSE);
 			m_pMainDlg->InvalidateRect(m_pMainDlg->GetNavPanelCtl()->PanelRect(), FALSE);
 			if (!bVisible) {
 				m_pImageProcPanel->GetTooltipMgr().RemoveActiveTooltip();
 			}
-			if (bVisible) {
+			if (m_bPinned) {
+				// Both panels are shown, one above the other
+				m_pMainDlg->GetNavPanelCtl()->GetNavPanel()->SetAboveImageProcPanel(bVisible);
+				m_pMainDlg->InvalidateRect(m_pMainDlg->GetNavPanelCtl()->PanelRect(), FALSE);
+			} else if (bVisible) {
 				m_pMainDlg->GetNavPanelCtl()->StartNavPanelAnimation(true, true);
 			} else {
 				m_pMainDlg->GetNavPanelCtl()->StartNavPanelAnimation(false, true);
 			}
 		}
 	}
+}
+
+bool CImageProcPanelCtl::SetPinned(bool bPinned) {
+	if (bPinned == m_bPinned) {
+		return true;
+	}
+	if (bPinned && !CanMakeVisible()) {
+		return false;
+	}
+	SetVisible(false); // with the old state, to restore the navigation panel
+	m_bPinned = bPinned;
+	SetVisible(bPinned);
+	return true;
 }
 
 void CImageProcPanelCtl::AfterNewImageLoaded() {
@@ -104,12 +122,17 @@ bool CImageProcPanelCtl::OnTimer(int nTimerId) {
 }
 
 bool CImageProcPanelCtl::OnMouseMove(int nX, int nY) {
-	if (!m_bEnabled) {
+	if (!IsActive()) {
 		return false;
 	}
 	if (!CanMakeVisible()) {
 		SetVisible(false);
 		return false;
+	}
+
+	if (m_bPinned) {
+		SetVisible(true); // may have been hidden temporarily, e.g. by a modal panel
+		return m_pImageProcPanel->OnMouseMove(nX, nY);
 	}
 
 	bool bHandled = false;
@@ -150,7 +173,7 @@ void CImageProcPanelCtl::ShowHideSaveDBButtons() {
 }
 
 bool CImageProcPanelCtl::EnterRenameCurrentFile() {
-	if (!m_bEnabled) {
+	if (!IsActive()) {
 		return false;
 	}
 	if (!CanMakeVisible()) {

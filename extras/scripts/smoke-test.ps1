@@ -1,6 +1,7 @@
 # Opens the sample images in JPEGView, checks that each one is really displayed, and saves screenshots.
 # All samples show a gold disc in the center (see extras/test-images/generate.py).
-param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$OutDir)
+# -LogScreenshots also writes the screenshots of the user interface to the output (JPEG, base64).
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$OutDir, [switch]$LogScreenshots)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 
@@ -52,4 +53,109 @@ $bad = Join-Path ([IO.Path]::GetTempPath()) 'bad.psd'
 [IO.File]::WriteAllBytes($bad, $psd + [byte[]]::new(64))
 if (-not (Test-Image $bad $false)) { $failed++ }
 
-if ($failed) { throw "$failed image(s) failed" }
+# ---- User interface: navigation panel, context menu, adjustment panel and command search, in Chinese
+Add-Type -Namespace Smoke -Name Win32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, int[] rect);
+[DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, int[] point);
+'@
+
+function Get-Screen {
+	$shot = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+	$g = [Drawing.Graphics]::FromImage($shot)
+	$g.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+	$g.Dispose()
+	return $shot
+}
+
+function Save-Screen([string]$Name) {
+	$shot = Get-Screen
+	$shot.Save("$OutDir/ui-$Name.png", [Drawing.Imaging.ImageFormat]::Png)
+	if ($LogScreenshots) {
+		$stream = [IO.MemoryStream]::new()
+		$shot.Save($stream, [Drawing.Imaging.ImageFormat]::Jpeg)
+		$text = [Convert]::ToBase64String($stream.ToArray())
+		for ($i = 0; $i -lt $text.Length; $i += 4000) {
+			Write-Host "SHOT $Name $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))"
+		}
+	}
+	$shot.Dispose()
+}
+
+function Test-That([string]$What, [bool]$Good, [string]$Details = '') {
+	Write-Host "$(if ($Good) { 'ok  ' } else { 'FAIL' }) ui: $What $Details"
+	if (-not $Good) { $script:failed++ }
+}
+
+function Send-Keys([string]$Keys) { [Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
+
+function Get-ForegroundClass {
+	$s = [Text.StringBuilder]::new(100)
+	[void][Smoke.Win32]::GetClassName([Smoke.Win32]::GetForegroundWindow(), $s, 100)
+	return $s.ToString()
+}
+
+$settings = New-Item -ItemType Directory -Force "$env:APPDATA/JPEGView"
+Set-Content "$settings/JPEGView.ini" "[JPEGView]`r`nLanguage=zh`r`nShowFullScreen=false"
+$dir = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "jpv-smoke-$PID/ui")).FullName
+Copy-Item "$PSScriptRoot/../test-images/*.jpg", "$PSScriptRoot/../test-images/*.png" $dir
+$first = (Get-ChildItem $dir | Select-Object -First 1).FullName
+$p = Start-Process $Exe -ArgumentList "`"$first`"" -PassThru
+foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowTitle) { break } }
+$main = $p.MainWindowHandle
+[void][Smoke.Win32]::SetForegroundWindow($main)
+Start-Sleep -Milliseconds 1000
+
+# The navigation panel is centered above the bottom edge and appears when the mouse is moved
+$client = [int[]]::new(4); [void][Smoke.Win32]::GetClientRect($main, $client)
+$origin = [int[]]::new(2); [void][Smoke.Win32]::ClientToScreen($main, $origin)
+$centerX = $origin[0] + [int]($client[2] / 2)
+$panelY = $origin[1] + $client[3] - 24 - 50
+function Show-Panel {
+	foreach ($i in 0..12) {
+		[Windows.Forms.Cursor]::Position = [Drawing.Point]::new($centerX - 60 + 5 * $i, $panelY - 60 + 7 * $i)
+		Start-Sleep -Milliseconds 40
+	}
+	Start-Sleep -Milliseconds 500
+}
+Show-Panel
+$shot = Get-Screen
+$c = $shot.GetPixel($centerX + 5, $panelY + 3)
+$shot.Dispose()
+Save-Screen 'panel'
+Test-That 'navigation panel is dark' ($c.R -lt 80 -and $c.G -lt 80 -and $c.B -lt 80) "$($c.R),$($c.G),$($c.B)"
+
+Send-Keys '+{F10}'
+Save-Screen 'menu'
+Test-That 'context menu opens' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
+Send-Keys '{ESC}'
+
+Send-Keys 'e'
+Show-Panel
+Save-Screen 'adjust'
+Send-Keys 'e'
+
+Send-Keys '^k'
+Save-Screen 'search'
+Test-That 'command search opens' ((Get-ForegroundClass) -eq '#32770' -and [Smoke.Win32]::GetForegroundWindow() -ne $main)
+Send-Keys 'zoom'
+Save-Screen 'search-zoom'
+Send-Keys '{ESC}'
+$p.Refresh()
+Test-That 'Esc closes only the command search' (-not $p.HasExited -and [Smoke.Win32]::GetForegroundWindow() -eq $main)
+Send-Keys '^k'
+Send-Keys 'qqqq~'
+Save-Screen 'search-none'
+Test-That 'no match does not execute anything' (-not $p.HasExited)
+Send-Keys '{ESC}'
+# The English command name works in all languages
+Send-Keys '^k'
+Send-Keys 'exit'
+Send-Keys '~'
+Test-That 'found command is executed' ($p.WaitForExit(3000))
+if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+
+if ($failed) { throw "$failed check(s) failed" }

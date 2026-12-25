@@ -517,3 +517,9 @@ Zoom to Selection	縮放到選擇內容
 //! * Total (Strings + Menu) = 432
 //! * Done = 424
 //! * Missing = 8 (2%)
+Adjust image	調整圖片
+More	更多
+Search all commands...	搜尋所有命令...
+Search commands	搜尋命令
+No matching command	沒有符合的命令
+The window is too narrow for this panel	視窗太窄，無法顯示此面板

@@ -191,6 +191,7 @@
     <ClCompile Include="HEIFWrapper.cpp" />
     <ClCompile Include="HelpDisplay.cpp" />
     <ClCompile Include="HelpDisplayCtl.cpp" />
+    <ClCompile Include="CommandSearchDlg.cpp" />
     <ClCompile Include="HelpDlg.cpp" />
     <ClCompile Include="Helpers.cpp" />
     <ClCompile Include="HelpersGUI.cpp" />
@@ -284,6 +285,7 @@
     <ClInclude Include="HEIFWrapper.h" />
     <ClInclude Include="HelpDisplay.h" />
     <ClInclude Include="HelpDisplayCtl.h" />
+    <ClInclude Include="CommandSearchDlg.h" />
     <ClInclude Include="HelpDlg.h" />
     <ClInclude Include="Helpers.h" />
     <ClInclude Include="HelpersGUI.h" />

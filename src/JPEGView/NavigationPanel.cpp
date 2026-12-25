@@ -7,98 +7,225 @@
 #include "NLS.h"
 #include "KeyMap.h"
 #include "resource.h"
+#include <gdiplus.h>
 
-#define NAV_PANEL_HEIGHT 32
-#define NAV_PANEL_BORDER 6
-#define NAV_PANEL_GAP 5
+#define NAV_PANEL_HEIGHT 50
+#define NAV_PANEL_BORDER 5
+#define NAV_PANEL_GAP 2
+#define NAV_PANEL_SEPARATOR 13
+#define NAV_PANEL_CORNER 12
+#define NAV_PANEL_BOTTOM_DISTANCE 24
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// Icons
+/////////////////////////////////////////////////////////////////////////////////////////////
+
+// The icons are drawn on a grid of 24 x 24 units. Commands, coordinates separated by blanks:
+// M x y: start a new line, L x y: line to, E x y r: circle, D x y r: filled circle, A x y r start sweep: arc (degrees, clockwise)
+static const char* const ICON_HOME = "M 18 5 L 11 12 L 18 19 M 6 5 L 6 19";
+static const char* const ICON_PREV = "M 15 5 L 8 12 L 15 19";
+static const char* const ICON_NEXT = "M 9 5 L 16 12 L 9 19";
+static const char* const ICON_END = "M 6 5 L 13 12 L 6 19 M 18 5 L 18 19";
+static const char* const ICON_FIT = "M 4 9 L 4 4 L 9 4 M 20 9 L 20 4 L 15 4 M 4 15 L 4 20 L 9 20 M 20 15 L 20 20 L 15 20";
+static const char* const ICON_ROTATE = "A 12 12 7.8 25 308 M 19.5 3.5 L 19.5 8.7 L 14.3 8.7";
+static const char* const ICON_ADJUST = "M 4 7 L 12.5 7 M 17.5 7 L 20 7 E 15 7 2.5 M 4 17 L 6.5 17 M 11.5 17 L 20 17 E 9 17 2.5";
+static const char* const ICON_INFO = "E 12 12 8.5 M 12 11.5 L 12 16.5 D 12 7.9 1.1";
+static const char* const ICON_DELETE = "M 4 7 L 20 7 M 9 7 L 9 4 L 15 4 L 15 7 M 6 7 L 7 20 L 17 20 L 18 7 M 10 11 L 10 16 M 14 11 L 14 16";
+static const char* const ICON_MORE = "D 5.5 12 1.6 D 12 12 1.6 D 18.5 12 1.6";
+
+static Gdiplus::Color ToGdiplusColor(COLORREF color, int nAlpha = 255) {
+	return Gdiplus::Color((BYTE)nAlpha, GetRValue(color), GetGValue(color), GetBValue(color));
+}
+
+static void DrawIcon(Gdiplus::Graphics& graphics, const char* sIcon, const Gdiplus::RectF& rect, const Gdiplus::Color& color) {
+	const float fScale = rect.Width / 24;
+	Gdiplus::Pen pen(color, max(1.0f, 1.6f * fScale));
+	pen.SetStartCap(Gdiplus::LineCapRound);
+	pen.SetEndCap(Gdiplus::LineCapRound);
+	pen.SetLineJoin(Gdiplus::LineJoinRound);
+	Gdiplus::SolidBrush brush(color);
+	Gdiplus::GraphicsPath path;
+	Gdiplus::PointF current;
+
+	const char* p = sIcon;
+	while (*p != 0) {
+		const char command = *p++;
+		float v[5];
+		const int nNumValues = (command == 'A') ? 5 : (command == 'E' || command == 'D') ? 3 : 2;
+		for (int i = 0; i < nNumValues; i++) {
+			char* pEnd;
+			v[i] = (float)strtod(p, &pEnd);
+			p = pEnd;
+		}
+		while (*p == ' ') p++;
+
+		const Gdiplus::PointF point(rect.X + v[0] * fScale, rect.Y + v[1] * fScale);
+		if (command == 'M') {
+			path.StartFigure();
+		} else if (command == 'L') {
+			path.AddLine(current, point);
+		} else {
+			const float r = v[2] * fScale;
+			const Gdiplus::RectF circle(point.X - r, point.Y - r, 2 * r, 2 * r);
+			if (command == 'D') {
+				graphics.FillEllipse(&brush, circle);
+			} else {
+				path.StartFigure();
+				if (command == 'A') path.AddArc(circle, v[3], v[4]); else path.AddEllipse(circle);
+			}
+		}
+		current = point;
+	}
+	graphics.DrawPath(&pen, &path);
+}
+
+static void FillRoundedRect(Gdiplus::Graphics& graphics, const CRect& rect, float fRadius, const Gdiplus::Color& color, const Gdiplus::Pen* pBorder = NULL) {
+	const float d = 2 * fRadius;
+	const float l = (float)rect.left, t = (float)rect.top, r = (float)rect.right - 1, b = (float)rect.bottom - 1;
+	Gdiplus::GraphicsPath path;
+	path.AddArc(l, t, d, d, 180, 90);
+	path.AddArc(r - d, t, d, d, 270, 90);
+	path.AddArc(r - d, b - d, d, d, 0, 90);
+	path.AddArc(l, b - d, d, d, 90, 90);
+	path.CloseFigure();
+	Gdiplus::SolidBrush brush(color);
+	graphics.FillPath(&brush, &path);
+	if (pBorder != NULL) {
+		graphics.DrawPath(pBorder, &path);
+	}
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// CNavButtonCtrl
+/////////////////////////////////////////////////////////////////////////////////////////////
+
+CNavButtonCtrl::CNavButtonCtrl(CPanel* pPanel, const char* sIcon, ZoomFactorMethod* zoomFactorMethod, void* pZoomFactorContext)
+	: CButtonCtrl(pPanel, _T("")) {
+	m_sIcon = sIcon;
+	m_zoomFactorMethod = zoomFactorMethod;
+	m_pZoomFactorContext = pZoomFactorContext;
+}
+
+void CNavButtonCtrl::OnPaint(CDC & dc, const CPoint& offset) {
+	CRect rect(m_position);
+	rect.OffsetRect(offset);
+
+	CSettingsProvider& sp = CSettingsProvider::This();
+	const COLORREF color = m_bActive ? sp.ColorSelected() : sp.ColorGUI();
+	{
+		Gdiplus::Graphics graphics(dc);
+		graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+		graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+		if (m_bHighlight) {
+			FillRoundedRect(graphics, rect, rect.Height() * 0.2f, ToGdiplusColor(RGB(255, 255, 255), m_bDragging ? 70 : 36));
+		}
+		if (m_sIcon != NULL) {
+			const float fSize = rect.Height() * 0.5f;
+			DrawIcon(graphics, m_sIcon, Gdiplus::RectF(rect.left + (rect.Width() - fSize) / 2, rect.top + (rect.Height() - fSize) / 2, fSize, fSize),
+				ToGdiplusColor(color));
+		}
+	}
+	if (m_sIcon == NULL && m_zoomFactorMethod != NULL) {
+		CString sZoom;
+		sZoom.Format(_T("%d%%"), Helpers::RoundToInt(100 * m_zoomFactorMethod(m_pZoomFactorContext)));
+		CFont font;
+		font.CreateFont(-(int)(rect.Height() * 0.34f), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_OUTLINE_PRECIS,
+			CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, VARIABLE_PITCH, _T("Segoe UI"));
+		HFONT hOldFont = dc.SelectFont(font);
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(color);
+		dc.DrawText(sZoom, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+		dc.SelectFont(hOldFont);
+	}
+}
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // CNavigationPanel
 /////////////////////////////////////////////////////////////////////////////////////////////
 
-CNavigationPanel::CNavigationPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, CPanel* pImageProcPanel, CKeyMap* keyMap, bool* pFullScreenMode,
-		DecisionMethod* isCurrentImageFitToScreen, void* pDecisionMethodParam) : CPanel(hWnd, pNotifyMouseCapture) {
+CNavigationPanel::CNavigationPanel(HWND hWnd, INotifiyMouseCapture* pNotifyMouseCapture, CPanel* pImageProcPanel, CKeyMap* keyMap,
+		DecisionMethod* isCurrentImageFitToScreen, ZoomFactorMethod* zoomFactorMethod, void* pMethodContext) : CPanel(hWnd, pNotifyMouseCapture) {
 	m_pImageProcPanel = pImageProcPanel;
 	m_clientRect = CRect(0, 0, 0, 0);
+	m_bAboveImageProcPanel = false;
 	m_fDPIScale *= CSettingsProvider::This().ScaleFactorNavPanel();
 	SetScaledWidth(1.0f);
 	m_isCurrentImageFitToScreen = isCurrentImageFitToScreen;
-	m_pDecisionMethodParam = pDecisionMethodParam;
+	m_pMethodContext = pMethodContext;
 	m_keyMap = keyMap;
-	m_pFullScreenMode = pFullScreenMode;
 
 	bool bShowFirstLastButtons = CSettingsProvider::This().ShowNavPanelFirstLastButtons();
 	if (bShowFirstLastButtons) {
-		AddUserPaintButton(ID_btnHome, GetTooltip(keyMap, _T("Show first image in folder"), IDM_FIRST), &PaintHomeBtn);
+		AddIconButton(ID_btnHome, ICON_HOME, GetTooltip(_T("Show first image in folder"), IDM_FIRST));
 	}
-	AddUserPaintButton(ID_btnPrev, GetTooltip(keyMap, _T("Show previous image"), IDM_PREV), &PaintPrevBtn);
-	AddGap(ID_gap1, 4);
-	AddUserPaintButton(ID_btnNext, GetTooltip(keyMap, _T("Show next image"), IDM_NEXT), &PaintNextBtn);
+	AddIconButton(ID_btnPrev, ICON_PREV, GetTooltip(_T("Show previous image"), IDM_PREV));
+	AddIconButton(ID_btnNext, ICON_NEXT, GetTooltip(_T("Show next image"), IDM_NEXT));
 	if (bShowFirstLastButtons) {
-		AddUserPaintButton(ID_btnEnd, GetTooltip(keyMap, _T("Show last image in folder"), IDM_LAST), &PaintEndBtn);
+		AddIconButton(ID_btnEnd, ICON_END, GetTooltip(_T("Show last image in folder"), IDM_LAST));
 	}
-	AddGap(ID_gap2, 8);
+	AddGap(ID_gap1, NAV_PANEL_SEPARATOR);
+	AddIconButton(ID_btnFitToScreen, ICON_FIT, NULL);
+	GetBtnFitToScreen()->SetTooltipHandler(&ZoomFitToggleTooltip, this);
+	m_controls[ID_btnZoom] = new CNavButtonCtrl(this, NULL, zoomFactorMethod, pMethodContext);
+	GetBtnZoom()->SetTooltipHandler(&ZoomFitToggleTooltip, this);
+	AddGap(ID_gap2, NAV_PANEL_SEPARATOR);
+	AddIconButton(ID_btnRotateCW, ICON_ROTATE, GetTooltip(_T("Rotate image 90 deg clockwise"), IDM_ROTATE_90));
+	AddIconButton(ID_btnAdjust, ICON_ADJUST, GetTooltip(_T("Adjust image"), IDM_ADJUST_IMAGE));
+	AddIconButton(ID_btnShowInfo, ICON_INFO, GetTooltip(_T("Display image (EXIF) information"), IDM_SHOW_FILEINFO));
 	if (CSettingsProvider::This().AllowFileDeletion()) {
-		AddUserPaintButton(ID_btnDelete, GetTooltip(keyMap, _T("Delete image file"),
-			keyMap->GetKeyStringForCommand(IDM_MOVE_TO_RECYCLE_BIN).IsEmpty() ? IDM_MOVE_TO_RECYCLE_BIN_CONFIRM : IDM_MOVE_TO_RECYCLE_BIN), &PaintDeleteBtn); 
-		AddGap(ID_gap3, 8);
+		AddIconButton(ID_btnDelete, ICON_DELETE, GetTooltip(_T("Delete image file"),
+			keyMap->GetKeyStringForCommand(IDM_MOVE_TO_RECYCLE_BIN).IsEmpty() ? IDM_MOVE_TO_RECYCLE_BIN_CONFIRM : IDM_MOVE_TO_RECYCLE_BIN));
 	}
-	AddUserPaintButton(ID_btnZoomMode, GetTooltip(keyMap, _T("Zoom mode (drag mouse to zoom)"), IDM_ZOOM_MODE), &PaintZoomModeBtn);
-	AddUserPaintButton(ID_btnFitToScreen, &ZoomFitToggleTooltip, &PaintZoomFitToggleBtn, NULL, this);
-	AddUserPaintButton(ID_btnWindowMode, &WindowModeTooltip, &PaintWindowModeBtn, NULL, this);
-	AddGap(ID_gap4, 8);
-	AddUserPaintButton(ID_btnRotateCW, GetTooltip(keyMap, _T("Rotate image 90 deg clockwise"), IDM_ROTATE_90), &PaintRotateCWBtn);
-	AddUserPaintButton(ID_btnRotateCCW, GetTooltip(keyMap, _T("Rotate image 90 deg counter-clockwise"), IDM_ROTATE_270), &PaintRotateCCWBtn);
-	AddUserPaintButton(ID_btnRotateFree, GetTooltip(keyMap, _T("Rotate image by user-defined angle"), IDM_ROTATE), &PaintFreeRotBtn);
-	AddUserPaintButton(ID_btnPerspectiveCorrection, GetTooltip(keyMap, _T("Correct converging lines (perspective correction)"), IDM_PERSPECTIVE), &PaintPerspectiveBtn);
-	AddGap(ID_gap5, 8);
-	AddUserPaintButton(ID_btnKeepParams, GetTooltip(keyMap, _T("Keep processing parameters between images"), IDM_KEEP_PARAMETERS), &PaintKeepParamsBtn);
-	AddUserPaintButton(ID_btnLandscapeMode, GetTooltip(keyMap, _T("Landscape picture enhancement mode"), IDM_LANDSCAPE_MODE), &PaintLandscapeModeBtn);
-	AddGap(ID_gap6, 16);
-	AddUserPaintButton(ID_btnShowInfo, GetTooltip(keyMap, _T("Display image (EXIF) information"), IDM_SHOW_FILEINFO), &PaintInfoBtn);
+	AddGap(ID_gap3, NAV_PANEL_SEPARATOR);
+	AddIconButton(ID_btnMore, ICON_MORE, GetTooltip(_T("More"), IDM_CONTEXT_MENU));
 
 	m_nOptimalWidth = PanelRect().Width();
 }
 
-CString CNavigationPanel::GetTooltip(CKeyMap* keyMap, LPCTSTR tooltip, int command)
-{
-	CString shortCut = keyMap->GetKeyStringForCommand(command);
+CString CNavigationPanel::GetTooltip(LPCTSTR tooltip, int command) {
+	CString shortCut = m_keyMap->GetKeyStringForCommand(command);
 	if (shortCut.IsEmpty()) {
 		return CString(CNLS::GetString(tooltip));
 	}
 	CString result;
-	result.Format(_T("%s (%s)"), CNLS::GetString(tooltip), shortCut);
+	result.Format(_T("%s (%s)"), CNLS::GetString(tooltip), (LPCTSTR)shortCut);
 	return result;
 }
 
+void CNavigationPanel::AddIconButton(int nID, const char* sIcon, LPCTSTR sTooltip) {
+	CNavButtonCtrl* pButton = new CNavButtonCtrl(this, sIcon);
+	if (sTooltip != NULL) {
+		pButton->SetTooltip(sTooltip);
+	}
+	m_controls[nID] = pButton;
+}
+
 void CNavigationPanel::AddGap(int nID, int nGap) {
-	CGapCtrl* pGapCtrl = new CGapCtrl(this, nGap);
-	m_controls[nID] = pGapCtrl;
+	m_controls[nID] = new CGapCtrl(this, nGap);
+}
+
+int CNavigationPanel::ControlWidth(int nID, CUICtrl* pControl) {
+	CGapCtrl* pGap = dynamic_cast<CGapCtrl*>(pControl);
+	if (pGap != NULL) {
+		return (int)(pGap->GapWidth()*m_fDPIScale*m_fAdditionalScale);
+	}
+	const int nButtonSize = m_nHeight - 2 * m_nBorder;
+	return (nID == ID_btnZoom) ? nButtonSize * 5 / 4 : nButtonSize;
 }
 
 CRect CNavigationPanel::PanelRect() {
 	if (m_nWidth == 0) {
-		int nNumButtons = 0;
-		int nTotalGap = 0;
+		m_nWidth = 2 * m_nBorder - m_nGap;
 		ControlsIterator iter;
 		for (iter = m_controls.begin( ); iter != m_controls.end( ); iter++ ) {
-			if (dynamic_cast<CButtonCtrl*>(iter->second) != NULL) {
-				nNumButtons++;
-			} else {
-				CGapCtrl* pGapCtrl = dynamic_cast<CGapCtrl*>(iter->second);
-				if (pGapCtrl != NULL) {
-					nTotalGap += (int)(pGapCtrl->GapWidth()*m_fDPIScale*m_fAdditionalScale);
-				}
-			}
+			m_nWidth += ControlWidth(iter->first, iter->second) + m_nGap;
 		}
-		int nButtonSize = m_nHeight - m_nBorder;
-		m_nWidth = m_nBorder * 2 + (nNumButtons - 1) * m_nGap + nNumButtons * nButtonSize + nTotalGap;
 	}
 
 	CRect sliderRect = m_pImageProcPanel->PanelRect();
-	m_clientRect = CRect(CPoint((sliderRect.right + sliderRect.left - m_nWidth)/2, 
-		((sliderRect.Width() < HelpersGUI::ScaleToScreen(800) || !CSettingsProvider::This().ShowBottomPanel()) ? (sliderRect.bottom - HelpersGUI::ScaleToScreen(26)) : sliderRect.top) - m_nHeight),
-		CSize(m_nWidth, m_nHeight));
+	bool bAbove = m_bAboveImageProcPanel || (sliderRect.Width() >= HelpersGUI::ScaleToScreen(800) && CSettingsProvider::This().ShowBottomPanel());
+	int nBottom = bAbove ? sliderRect.top : sliderRect.bottom - HelpersGUI::ScaleToScreen(NAV_PANEL_BOTTOM_DISTANCE);
+	m_clientRect = CRect(CPoint((sliderRect.right + sliderRect.left - m_nWidth)/2, nBottom - m_nHeight), CSize(m_nWidth, m_nHeight));
 	return m_clientRect;
 }
 
@@ -119,21 +246,12 @@ void CNavigationPanel::RequestRepositioning() {
 
 void CNavigationPanel::RepositionAll() {
 	m_clientRect = PanelRect();
-	int nButtonSize = m_nHeight - m_nBorder;
-	int nStartX = m_clientRect.left + m_nBorder;
-	int nStartY = m_clientRect.top + m_nBorder/2;
+	int nX = m_clientRect.left + m_nBorder;
 	ControlsIterator iter;
 	for (iter = m_controls.begin( ); iter != m_controls.end( ); iter++ ) {
-		CButtonCtrl* pButton = dynamic_cast<CButtonCtrl*>(iter->second);
-		if (pButton != NULL) {
-			pButton->SetPosition(CRect(CPoint(nStartX, nStartY), CSize(nButtonSize, nButtonSize)));
-			nStartX += nButtonSize + m_nGap;
-		} else {
-			CGapCtrl* pGap = dynamic_cast<CGapCtrl*>(iter->second);
-			if (pGap != NULL) {
-				nStartX += (int)(pGap->GapWidth()*m_fDPIScale*m_fAdditionalScale);
-			}
-		}
+		int nWidth = ControlWidth(iter->first, iter->second);
+		iter->second->SetPosition(CRect(CPoint(nX, m_clientRect.top + m_nBorder), CSize(nWidth, m_nHeight - 2 * m_nBorder)));
+		nX += nWidth + m_nGap;
 	}
 }
 
@@ -145,275 +263,35 @@ void CNavigationPanel::SetScaledWidth(float fScale) {
 	m_nGap = (int)(NAV_PANEL_GAP*m_fDPIScale*fScale);
 }
 
-void CNavigationPanel::PaintHomeBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-	
-	dc.MoveTo(r.left, r.top);
-	dc.LineTo(r.left, r.bottom);
+void CNavigationPanel::OnPaint(CDC & dc, const CPoint& offset) {
+	RepositionAll();
+	CRect rect(m_clientRect);
+	rect.OffsetRect(offset);
+	{
+		Gdiplus::Graphics graphics(dc);
+		graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+		graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+		Gdiplus::Pen border(Gdiplus::Color(48, 255, 255, 255), 1.0f);
+		FillRoundedRect(graphics, rect, NAV_PANEL_CORNER * m_fDPIScale * m_fAdditionalScale, Gdiplus::Color(236, 24, 25, 28), &border);
 
-	int nX = r.left + (int)(r.Width()*0.4f);
-
-	dc.MoveTo(nX, r.top);
-	dc.LineTo(nX, r.bottom);
-
-	int nW = r.Height() / 2;
-	dc.MoveTo(r.right, r.top+1);
-	dc.LineTo(r.right - nW + 1, r.top + nW);
-	dc.LineTo(r.right+1, r.bottom);
-}
-
-void CNavigationPanel::PaintPrevBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nGapX = (int)(r.Width()*0.2f);
-	int nX = r.left + nGapX;
-
-	dc.MoveTo(nX, r.top);
-	dc.LineTo(nX, r.bottom);
-
-	int nX2 = r.right - nGapX;
-	int nW = r.Height() / 2;
-	dc.MoveTo(nX2, r.top+1);
-	dc.LineTo(nX2 - nW + 1, r.top + nW);
-	dc.LineTo(nX2+1, r.bottom);
-}
-
-void CNavigationPanel::PaintNextBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nGapX = (int)(r.Width()*0.2f);
-	int nX = r.left + nGapX - 1;
-	int nX2 = r.right - nGapX;
-	int nW = r.Height() / 2;
-
-	dc.MoveTo(nX+1, r.top+1);
-	dc.LineTo(nX + nW, r.top + nW);
-	dc.LineTo(nX, r.bottom);
-
-	dc.MoveTo(nX2, r.top);
-	dc.LineTo(nX2, r.bottom);
-}
-
-void CNavigationPanel::PaintEndBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nW = r.Height() / 2;
-	dc.MoveTo(r.left, r.top+1);
-	dc.LineTo(r.left + nW - 1, r.top + nW);
-	dc.LineTo(r.left - 1, r.bottom);
-
-	int nX2 = r.right - (int)(r.Width()*0.4f);
-
-	dc.MoveTo(nX2, r.top);
-	dc.LineTo(nX2, r.bottom);
-
-	dc.MoveTo(r.right, r.top);
-	dc.LineTo(r.right, r.bottom);
-}
-
-void CNavigationPanel::PaintDeleteBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int size = r.right - r.left;
-	dc.MoveTo(r.left + 1, r.top + 1);
-	dc.LineTo(r.left + size, r.top + size);
-
-	dc.MoveTo(r.left + 1, r.top + size - 1);
-	dc.LineTo(r.left + size , r.top);
-}
-
-void CNavigationPanel::PaintZoomModeBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-
-	int nW = (int)(r.Width() * 0.8f);
-	if ((nW & 1) == 0) nW++;
-	dc.Ellipse(r.left, r.top, r.left + nW, r.top + nW);
-
-	int nZx = r.left + nW / 2;
-	int nZy = r.top + nW / 2;
-	int nWw = (int)(nW * 0.3f);
-	dc.MoveTo(nZx - nWw + 1, nZy);
-	dc.LineTo(nZx + nWw, nZy);
-	dc.MoveTo(nZx, nZy - nWw + 1);
-	dc.LineTo(nZx, nZy + nWw);
-
-	int nO = (int)(nW * 0.35f);
-	int nL = (int)(nW * 0.4f);
-	int nLL = (int)(nW * 0.15f);
-	int nSx = nZx + nO - nLL / 2;
-	int nSy = nZy + nO + nLL / 2;
-	dc.MoveTo(nSx, nSy);
-	dc.LineTo(nSx + nL, nSy+ nL);
-	dc.LineTo(nSx + nL + nLL, nSy + nL - nLL);
-	dc.LineTo(nSx + nLL - 1, nSy - nLL - 1);
-}
-
-void CNavigationPanel::PaintZoomToFitBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-
-	int nW = r.Width()/3;
-	int nD = r.Width()/2 - 1;
-
-	for (int i = 0; i < 4; i++) {
-		int nX = (i < 2) ? r.left : r.right;
-		int nXP = (i < 2) ? nW : -nW;
-		int nXD = (i < 2) ? nD : -nD;
-		int nXA = (i < 2) ? 1 : -1;
-		int nY = (i & 1) ? r.bottom : r.top;
-		int nYP = (i & 1) ? -nW : nW;
-		int nYD = (i & 1) ? -nD : nD;
-		dc.MoveTo(nX, nY+nYP);
-		dc.LineTo(nX, nY);
-		dc.LineTo(nX+nXP+nXA, nY);
-		dc.MoveTo(nX, nY);
-		dc.LineTo(nX+nXD, nY+nYD);
+		Gdiplus::SolidBrush separator(Gdiplus::Color(48, 255, 255, 255));
+		ControlsIterator iter;
+		for (iter = m_controls.begin( ); iter != m_controls.end( ); iter++ ) {
+			if (dynamic_cast<CGapCtrl*>(iter->second) != NULL) {
+				CRect gap = iter->second->GetPosition();
+				gap.OffsetRect(offset);
+				graphics.FillRectangle(&separator, gap.CenterPoint().x, gap.top + gap.Height() / 5, max(1, HelpersGUI::ScaleToScreen(1)), gap.Height() * 3 / 5);
+			}
+		}
 	}
-}
-
-void CNavigationPanel::PaintZoomTo1to1Btn(void* pContext, const CRect& rect, CDC& dc) {
-	CFont font;
-	font.CreatePointFont(min(rect.Width() * 3, 80), _T("Microsoft Sans Serif"), dc, true, false);
-	HFONT oldFont = dc.SelectFont(font);
-	dc.DrawText(_T("1:1"), 3, (LPRECT)&rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
-	dc.SelectFont(oldFont);
-}
-
-void CNavigationPanel::PaintZoomFitToggleBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CNavigationPanel* pNavPanel = (CNavigationPanel*)pContext;
-	if (pNavPanel->m_isCurrentImageFitToScreen(pNavPanel->m_pDecisionMethodParam)) {
-		PaintZoomTo1to1Btn(pContext, rect, dc);
-	} else {
-		PaintZoomToFitBtn(pContext, rect, dc);
-	}
-}
-
-void CNavigationPanel::PaintWindowModeBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-
-	dc.SelectStockBrush(HOLLOW_BRUSH);
-	dc.Rectangle(&r);
-	int nTop = r.top + r.Height()/4;
-	dc.MoveTo(r.left + 1, nTop);
-	dc.LineTo(r.right, nTop);
-}
-
-void CNavigationPanel::PaintRotateCWBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nX = r.left + (int)(r.Width()*0.65f);
-
-	dc.MoveTo(r.left-2, r.bottom);
-	dc.LineTo(nX, r.bottom);
-	dc.LineTo(nX, r.bottom - (int)(r.Height()*0.4f));
-	dc.LineTo(r.left-2, r.bottom);
-
-	dc.MoveTo(nX+2, r.bottom);
-	dc.LineTo(r.right+2, r.bottom);
-	dc.LineTo(nX+2, r.top);
-	dc.LineTo(nX+2, r.bottom);
-}
-
-void CNavigationPanel::PaintRotateCCWBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nX = r.left + (int)(r.Width()*0.33f);
-
-	dc.MoveTo(r.left-2, r.bottom);
-	dc.LineTo(nX, r.bottom);
-	dc.LineTo(nX, r.top);
-	dc.LineTo(r.left-2, r.bottom);
-
-	dc.MoveTo(nX+2, r.bottom);
-	dc.LineTo(r.right+2, r.bottom);
-	dc.LineTo(nX+2, r.bottom - (int)(r.Height()*0.4f));
-	dc.LineTo(nX+2, r.bottom);
-}
-
-void CNavigationPanel::PaintFreeRotBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.32f);
-	r.OffsetRect(0, -1);
-
-	int nArrowStart = (int)(r.Width()*0.6f);
-	int nArrowLen = (int)(nArrowStart*0.68f);
-	int nX = (r.right + r.left) >> 1;
-	dc.Arc(r.left, r.top, r.right, r.bottom, nX, r.bottom, nX - 2, r.top);
-	dc.MoveTo(nX, r.bottom - 1);
-	dc.LineTo(nX - nArrowStart, r.bottom - 1);
-	dc.MoveTo(nX - nArrowStart, r.bottom - 1);
-	dc.LineTo(nX - nArrowStart + nArrowLen, r.bottom - 1 + nArrowLen);
-	dc.MoveTo(nX - nArrowStart, r.bottom - 1);
-	dc.LineTo(nX - nArrowStart + nArrowLen, r.bottom - 1 - nArrowLen);
-}
-
-void CNavigationPanel::PaintPerspectiveBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	int nW = (int)(r.Width() * 0.15f);
-	int nW2 = (int)(r.Width() * 0.4f);
-	dc.MoveTo(r.left + nW, r.bottom);
-	dc.LineTo(r.right - nW, r.bottom);
-	dc.LineTo(r.right - nW2, r.top);
-	dc.LineTo(r.left + nW2, r.top);
-	dc.LineTo(r.left + nW, r.bottom);
-}
-
-void CNavigationPanel::PaintKeepParamsBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.25f);
-	int nX = (int)(r.Width()*0.28f);
-	int nY = r.bottom - (int)(r.Height()*0.25f);
-	int nXM = (r.left + r.right) >> 1;
-
-	dc.SelectStockBrush(HOLLOW_BRUSH);
-	dc.Rectangle(r.left + nX, r.top, r.right - nX, nY);
-	dc.MoveTo(r.left + nX, nY - nX);
-	dc.LineTo(r.right - nX, nY - nX);
-	dc.MoveTo(nXM, nY);
-	dc.LineTo(nXM, r.bottom + 1);
-}
-
-void CNavigationPanel::PaintLandscapeModeBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CRect r = Helpers::InflateRect(rect, 0.3f);
-
-	CPoint p1(r.left-1, r.bottom);
-	dc.MoveTo(p1);
-	CPoint p2(r.left + (int)(r.Width()*0.25f), r.top + (int)(r.Height()*0.1f));
-	dc.LineTo(p2);
-	CPoint p3(r.left + (int)(r.Width()*0.5f), r.top + (int)(r.Height()*0.8f));
-	dc.LineTo(p3);
-	dc.LineTo(r.left + (int)(r.Width()*0.75f), r.top + (int)(r.Height()*0.5f));
-	dc.LineTo(r.right+1, r.bottom);
-	dc.LineTo(r.left-1, r.bottom);
-
-	int nRad = (int)(r.Width()*0.25f + 0.5f);
-	dc.Ellipse(r.right - nRad - 1, r.top - nRad + 1, r.right + nRad - 1, r.top + nRad + 1);
-}
-
-void CNavigationPanel::PaintInfoBtn(void* pContext, const CRect& rect, CDC& dc) {
-	CFont font;
-	font.CreatePointFont(min(rect.Width() * 6, 160), _T("Times New Roman"), dc, false, true);
-	HFONT oldFont = dc.SelectFont(font);
-	dc.DrawText(_T("i"), 1, (LPRECT)&rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
-	dc.SelectFont(oldFont);
+	CPanel::OnPaint(dc, offset);
 }
 
 static CString staticTooltip;
 
-LPCTSTR CNavigationPanel::WindowModeTooltip(void* pContext) {
-	CNavigationPanel* pNavPanel = (CNavigationPanel*)pContext;
-	if (*(pNavPanel->m_pFullScreenMode)) {
-		staticTooltip = pNavPanel->GetTooltip(pNavPanel->m_keyMap, _T("Window mode"), IDM_FULL_SCREEN_MODE);
-	} else {
-		staticTooltip = pNavPanel->GetTooltip(pNavPanel->m_keyMap, _T("Full screen mode"), IDM_FULL_SCREEN_MODE);
-	}
-	return staticTooltip;
-}
-
 LPCTSTR CNavigationPanel::ZoomFitToggleTooltip(void* pContext) {
 	CNavigationPanel* pNavPanel = (CNavigationPanel*)pContext;
-	if (pNavPanel->m_isCurrentImageFitToScreen(pNavPanel->m_pDecisionMethodParam)) {
-		staticTooltip = pNavPanel->GetTooltip(pNavPanel->m_keyMap, _T("Actual size of image"), IDM_TOGGLE_FIT_TO_SCREEN_100_PERCENTS);
-	} else {
-		staticTooltip = pNavPanel->GetTooltip(pNavPanel->m_keyMap, _T("Fit image to screen"), IDM_TOGGLE_FIT_TO_SCREEN_100_PERCENTS);
-	}
+	bool bFitToScreen = pNavPanel->m_isCurrentImageFitToScreen(pNavPanel->m_pMethodContext);
+	staticTooltip = pNavPanel->GetTooltip(bFitToScreen ? _T("Actual size of image") : _T("Fit image to screen"), IDM_TOGGLE_FIT_TO_SCREEN_100_PERCENTS);
 	return staticTooltip;
 }

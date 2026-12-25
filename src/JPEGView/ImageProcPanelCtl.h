@@ -15,11 +15,19 @@ public:
 
 	virtual float DimFactor() { return 0.5f; }
 
-	virtual bool IsVisible() { return m_bVisible && m_bEnabled && !m_pMainDlg->IsInSlideShowWithTransition() ; }
-	virtual bool IsActive() { return m_bEnabled; }
+	virtual bool IsVisible() { return m_bVisible && IsActive() && !m_pMainDlg->IsInSlideShowWithTransition() ; }
+	virtual bool IsActive() { return m_bEnabled || m_bPinned; }
 
 	virtual void SetVisible(bool bVisible);
 	virtual void SetActive(bool bActive) {}  // not possible to set, determined by INI file only
+
+	// A pinned panel stays visible, independent of the mouse position and the INI file setting.
+	// SetPinned() returns false if the window is too narrow for the panel.
+	bool IsPinned() { return m_bPinned; }
+	bool SetPinned(bool bPinned);
+
+	// When pinned, the panel is shown below the navigation panel, else it replaces the navigation panel
+	bool IsCoveringNavPanel() { return IsVisible() && !m_bPinned; }
 
 	virtual void AfterNewImageLoaded();
 
@@ -34,7 +42,8 @@ public:
 	CRect GetUnsharpMaskButtonRect();
 
 private:
-	bool m_bEnabled;
+	bool m_bEnabled; // INI file setting: show when the mouse is at the bottom of the window
+	bool m_bPinned;
 	bool m_bVisible;
 	int m_nOldMouseY;
 	CImageProcessingPanel* m_pImageProcPanel;

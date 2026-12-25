@@ -45,6 +45,13 @@ namespace HelpersGUI {
 	// Translates all menu strings of the given menu, including the sub-menus
 	void TranslateMenuStrings(HMENU hMenu, CKeyMap* pKeyMap = NULL);
 
+	// Moves the item with the given command ID, or the submenu containing this command, to the end of another menu.
+	// Does nothing if there is no such item.
+	void MoveMenuItem(HMENU hFrom, UINT nCommandId, HMENU hTo);
+
+	// Removes separators at the begin and end of the menu and duplicate separators
+	void CleanupMenuSeparators(HMENU hMenu);
+
 	// Draws a text with a black outline to improve readability. nFormat is according to format in GDI DrawText method.
 	void DrawTextBordered(CDC& dc, LPCTSTR sText, const CRect& rect, UINT nFormat);
 

@@ -61,7 +61,7 @@ jobs:
 
       - name: Open images of all formats
         shell: pwsh
-        run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke
+        run: ./extras/scripts/smoke-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -OutDir smoke -LogScreenshots:$${{ contains(github.event.head_commit.message, '[log-screenshots]') }}
 
       - name: Upload screenshots
         if: always()
