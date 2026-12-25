@@ -1891,17 +1891,18 @@ void CMainDlg::SearchCommand() {
 	}
 }
 
-void CMainDlg::EnsureClientWidth(int nWidth) {
-	const int nMissing = nWidth - m_clientRect.Width();
-	if (nMissing <= 0 || m_bFullScreenMode || IsZoomed()) {
+void CMainDlg::EnsureClientWidth(int nMinimalWidth, int nPreferredWidth) {
+	if (m_clientRect.Width() >= nMinimalWidth || m_bFullScreenMode || IsZoomed()) {
 		return;
 	}
 	MONITORINFO monitor{ sizeof(MONITORINFO) };
 	::GetMonitorInfo(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
 	CRect rect;
 	GetWindowRect(&rect);
-	const int nNewWidth = rect.Width() + nMissing;
-	const int nLeft = max((int)monitor.rcWork.left, min((int)monitor.rcWork.right - nNewWidth, (int)rect.left - nMissing / 2));
+	const int nWorkWidth = monitor.rcWork.right - monitor.rcWork.left;
+	const int nBorders = rect.Width() - m_clientRect.Width();
+	const int nNewWidth = max(nMinimalWidth + nBorders, min(nPreferredWidth + nBorders, nWorkWidth));
+	const int nLeft = max((int)monitor.rcWork.left, min((int)monitor.rcWork.right - nNewWidth, (int)(rect.left + rect.right - nNewWidth) / 2));
 	SetWindowPos(NULL, nLeft, rect.top, nNewWidth, rect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
@@ -1909,12 +1910,13 @@ double CMainDlg::GetDisplayedZoom(void* pContext) {
 	return ((CMainDlg*)pContext)->m_dRealizedZoom;
 }
 
-// Make the text edit control for renaming image colored black/white
+// Text edit control for renaming the image
 LRESULT CMainDlg::OnCtlColorEdit(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
 	HDC hDC = (HDC) wParam;
-	::SetTextColor(hDC, RGB(255, 255, 255));
-	::SetBkColor(hDC, RGB(0, 0, 0));
-	return (LRESULT)::GetStockObject(BLACK_BRUSH);
+	::SetTextColor(hDC, Theme::TEXT);
+	::SetBkColor(hDC, Theme::FIELD);
+	::SetDCBrushColor(hDC, Theme::FIELD);
+	return (LRESULT)::GetStockObject(DC_BRUSH);
 }
 
 LRESULT CMainDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& bHandled) {
@@ -3039,7 +3041,7 @@ void CMainDlg::ExecuteCommand(int nCommand) {
 			break;
 		case IDM_ADJUST_IMAGE:
 			if (!m_pImageProcPanelCtl->IsPinned()) {
-				EnsureClientWidth(CImageProcPanelCtl::MinimalClientWidth());
+				EnsureClientWidth(CImageProcPanelCtl::MinimalClientWidth(), HelpersGUI::ScaleToScreen(1100));
 			}
 			if (!m_pImageProcPanelCtl->SetPinned(!m_pImageProcPanelCtl->IsPinned())) {
 				SetToast(CNLS::GetString(_T("The window is too narrow for this panel")));

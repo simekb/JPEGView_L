@@ -324,6 +324,9 @@ namespace {
 		}
 		case WM_CTLCOLOREDIT:
 		case WM_CTLCOLORLISTBOX: {
+			if (::GetProp(hWnd, SELF_PAINTING_PROPERTY) != NULL) {
+				break;
+			}
 			HDC hDC = (HDC)wParam;
 			::SetTextColor(hDC, DARK_TEXT);
 			::SetBkColor(hDC, DARK_EDIT_BACKGROUND);

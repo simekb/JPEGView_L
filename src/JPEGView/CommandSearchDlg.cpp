@@ -4,6 +4,7 @@
 #include "SettingsProvider.h"
 #include "NLS.h"
 #include "Theme.h"
+#include "DarkMode.h"
 #include <algorithm>
 #include <dwmapi.h>
 #include <uxtheme.h>
@@ -71,6 +72,7 @@ void CCommandSearchDlg::AddCommands(HMENU hMenu, HMENU hMenuEnglish, LPCTSTR sGr
 }
 
 LRESULT CCommandSearchDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/) {
+	DarkMode::SetSelfPainting(m_hWnd); // always uses the colors of the theme
 	SetWindowText(CNLS::GetString(_T("Search commands")));
 	m_edit.SubclassWindow(GetDlgItem(IDC_CS_EDIT));
 	m_list = GetDlgItem(IDC_CS_LIST);

@@ -3,6 +3,8 @@ JPEGView Changelog
 [1.4.0.12] TBD
 - New navigation panel: dark rounded bar with fewer, larger buttons and the zoom factor. It is shown by default now (ShowNavPanel). All other commands are available with the 'More' button
 - Added command search (Ctrl+K): type a part of a command name to find and execute it
+- One common dark look for menus, panels, sliders, tooltips, messages and the command search. The dark mode for the title bar and the dialogs is on by default now (DarkMode=true), use DarkMode=auto to follow the Windows color setting
+- The default of SliderColor has changed to match the other colors
 - Shorter context menu, the less frequently used commands are in the submenu 'More'
 - The panel to adjust brightness, contrast, colors... can be opened with the navigation panel or the E key and stays open. The INI setting ShowBottomPanel is not needed for this
 - Fixed issue #43 (Scroll-wheel zoom issue when MouseWheelZoomSpeed is set very low)

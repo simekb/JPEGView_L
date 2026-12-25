@@ -354,7 +354,7 @@ private:
 	// This menu is the single list of commands, the context menu and the command search are derived from it.
 	HMENU CreateCommandMenu(bool bTranslate);
 	void SearchCommand();
-	void EnsureClientWidth(int nWidth); // makes the window wider if needed and possible
+	void EnsureClientWidth(int nMinimalWidth, int nPreferredWidth); // makes the window wider if needed and possible
 	void ExploreFile();
 	bool OpenFileWithDialog(bool bAfterStartup);
 	void OpenFile(LPCTSTR sFileName, bool bAfterStartup);

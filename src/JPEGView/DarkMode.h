@@ -19,7 +19,7 @@ namespace DarkMode {
 	void RegisterMainWindow(HWND hWnd);
 
 	// Marks a dialog that paints its complete background itself (e.g. the help screen). Dark mode then only themes its
-	// title bar, scroll bars and controls, but does not erase the background. Must be called from WM_INITDIALOG.
+	// title bar, scroll bars and controls, but does not erase the background or change edit fields and lists. Must be called from WM_INITDIALOG.
 	void SetSelfPainting(HWND hWnd);
 
 }

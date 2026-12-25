@@ -60,6 +60,7 @@ Add-Type -Namespace Smoke -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder s, int n);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
 [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, int[] rect);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, int[] rect);
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, int[] point);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
 '@
@@ -131,6 +132,11 @@ Test-That 'navigation panel is dark' ($c.R -lt 80 -and $c.G -lt 80 -and $c.B -lt
 
 Send-Keys '+{F10}'
 Save-Screen 'menu'
+$menuRect = [int[]]::new(4); [void][Smoke.Win32]::GetWindowRect([Smoke.Win32]::FindWindow('#32768', [NullString]::Value), $menuRect)
+$shot = Get-Screen
+$c = $shot.GetPixel($menuRect[0] + 5, [Math]::Max(0, $menuRect[1]) + 8)
+$shot.Dispose()
+Test-That 'context menu is dark' ($c.R -lt 80 -and $c.G -lt 80 -and $c.B -lt 80) "$($c.R),$($c.G),$($c.B)"
 Test-That 'context menu opens' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
 Send-Keys '{ESC}'
 Test-That 'Esc closes only the context menu' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -eq [IntPtr]::Zero -and -not $p.HasExited)
