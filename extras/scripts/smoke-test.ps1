@@ -48,6 +48,13 @@ function Test-Image([string]$Path, [bool]$ExpectImage) {
 	return $good
 }
 
+# The first start on a new machine can take more than 10 seconds: virus scan, and Windows on ARM translates the program
+$watch = [Diagnostics.Stopwatch]::StartNew()
+$p = Start-Process $Exe -ArgumentList "`"$((Resolve-Path "$PSScriptRoot/../test-images/test.bmp").Path)`"" -PassThru
+while ($watch.Elapsed.TotalSeconds -lt 60 -and -not $p.HasExited -and -not $p.MainWindowTitle) { Start-Sleep -Milliseconds 100; $p.Refresh() }
+Write-Host "First start: $($watch.Elapsed.TotalSeconds.ToString('0.0')) s"
+if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+
 $failed = 0
 foreach ($f in Get-ChildItem "$PSScriptRoot/../test-images" | Where-Object Extension -ne '.py' | Sort-Object Name) {
 	if (-not (Test-Image $f.FullName $true)) { $failed++ }

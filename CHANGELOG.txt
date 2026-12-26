@@ -16,6 +16,7 @@ JPEGView Changelog
 - Fixed archives (cbz, cb7...) in folders or with names that are not in the Windows code page
 - Security: address space randomization was switched off and is on now, also Control Flow Guard. DLLs are never loaded from the current folder
 - Security: fixes for manipulated JPEG, PSD, archive and monochrome RAW files, and all fixes for LibRaw made after its version 0.22.3 (e.g. CVE-2026-150694)
+- Faster: WebP images, and the first SVG file with text
 - Shorter context menu, the less frequently used commands are in the submenu 'More'
 - The panel to adjust brightness, contrast, colors... can be opened with the navigation panel or the E key and stays open. The INI setting ShowBottomPanel is not needed for this
 - Fixed issue #43 (Scroll-wheel zoom issue when MouseWheelZoomSpeed is set very low)

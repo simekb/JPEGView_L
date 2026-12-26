@@ -14,7 +14,10 @@ Rules for every change in the LTS branch:
 2. The build must be green, including the job `damaged-images` (memory errors with damaged files).
 3. If a library has no version with the fix yet, only the fix is taken over as a patch in `extras/vcpkg-ports`.
    The first lines of its `portfile.cmake` say when the patch can be removed.
-4. INI files, key maps and the parameter database of older LTS versions keep working.
+4. After an update of the image libraries, the workflow `Speed` (started by hand) must not show a slower format. It compares
+   the last successful build with the version this fork is based on. libwebp 1.6.0 was much slower than before because of
+   a build problem that no other test can find.
+5. INI files, key maps and the parameter database of older LTS versions keep working.
 
 The workflow `Library updates` checks every week if the image libraries have newer versions, and fails if they have.
 Whoever maintains the branch then decides if the update contains fixes. Without somebody who does this, the
