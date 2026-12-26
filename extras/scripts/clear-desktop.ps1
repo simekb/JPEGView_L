@@ -6,6 +6,13 @@ Add-Type -Namespace Desktop -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 '@
+# The image of the test machine starts WSL some time after the start, which asks for a key and takes those of the tests.
+# This makes Windows start a program instead that ends at once.
+$key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+[void](New-Item $key -Force)
+Set-ItemProperty $key Debugger "$env:SystemRoot\System32\systray.exe"
+Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction Continue
+
 $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $center = ([long][int]($bounds.Height / 2) -shl 32) -bor [int]($bounds.Width / 2)
 $end = (Get-Date).AddSeconds($Seconds)
