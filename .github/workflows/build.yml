@@ -89,6 +89,49 @@ jobs:
           if-no-files-found: error
           path: src/JPEGView.Setup/bin/x64/Release
 
+  # The installed program on Windows 11, and on the server version with the same core as Windows 11 24H2
+  windows-11:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: JPEGView-Setup-*
+          path: built
+
+      - uses: ./.github/actions/crash-dumps
+
+      - name: Install
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
+          $msi = (Get-ChildItem built -Recurse -Filter *.msi | Select-Object -First 1).FullName
+          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          Write-Host "Installer: exit code $($p.ExitCode)"
+          if ($p.ExitCode) { Get-Content install.log -Tail 60; exit 1 }
+          $exe = Get-ChildItem "$env:ProgramFiles\JPEGView*" -Recurse -Filter JPEGView.exe | Select-Object -First 1
+          if (-not $exe) { throw 'JPEGView.exe is not installed' }
+          Write-Host "Installed: $($exe.FullName)"
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Open images of all formats
+        shell: pwsh
+        run: ./extras/scripts/smoke-test.ps1 -Exe $env:EXE -OutDir smoke -LogScreenshots:$${{ contains(github.event.head_commit.message, '[log-screenshots]') }}
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-${{ matrix.os }}
+          path: smoke
+
   # Damaged images in a build that detects memory errors (AddressSanitizer) also when they do not lead to a crash
   damaged-images:
     needs: build
