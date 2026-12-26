@@ -123,15 +123,9 @@ jobs:
           Write-Host "Installed: $($exe.FullName)"
           "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
 
-      - name: Close the welcome page of a new Windows 11, it covers all windows
+      - name: Close the welcome page of a new Windows 11
         shell: pwsh
-        run: |
-          Get-Process | Where-Object { $_.Name -match 'WWAHost|ExperienceHost|OOBE' } | ForEach-Object {
-            Write-Host "Closing $($_.Name)"
-            Stop-Process -InputObject $_ -Force -ErrorAction Continue
-          }
-          Start-Sleep -Seconds 3
-          Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "Window of $($_.Name): $($_.MainWindowTitle)" }
+        run: ./extras/scripts/clear-desktop.ps1
 
       - name: Open images of all formats
         shell: pwsh
