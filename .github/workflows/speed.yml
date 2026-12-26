@@ -1,0 +1,56 @@
+name: Speed
+
+# Compares the last successful build with the version this fork is based on. For new versions of the image libraries.
+on:
+  workflow_dispatch:
+  push:
+    paths: [extras/scripts/measure-speed.ps1, extras/scripts/speed-images.py, .github/workflows/speed.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  speed:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          ref: 589663a27d815d088d52f11fd5a462395e012e8f
+          path: old
+          submodules: true
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build the old version
+        shell: pwsh
+        run: |
+          msbuild old/src/JPEGView.sln /t:JPEGView /p:Platform=x64 /p:Configuration=Release /p:PlatformToolset=v143 /v:minimal /m
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem old/src/JPEGView/bin/x64/Release
+
+      - name: Download the new version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow build.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId,headSha | ConvertFrom-Json
+          Write-Host "Build $($run.databaseId) of $($run.headSha)"
+          gh run download $run.databaseId --repo $env:GITHUB_REPOSITORY --pattern 'JPEGView-Release-*' --dir new
+
+      - name: Generate images
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pip install --quiet pillow pillow-heif pillow-jxl-plugin tifffile numpy
+          New-Item -ItemType Directory images | Out-Null
+          python extras/scripts/speed-images.py images
+
+      - name: Measure
+        shell: pwsh
+        run: |
+          $new = (Get-ChildItem new -Recurse -Filter JPEGView.exe | Select-Object -First 1).FullName
+          ./extras/scripts/measure-speed.ps1 -Old "$PWD\old\src\JPEGView\bin\x64\Release\JPEGView.exe" -New $new -Images "$PWD\images"
