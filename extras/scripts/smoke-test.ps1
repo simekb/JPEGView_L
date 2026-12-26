@@ -313,10 +313,12 @@ if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 $text = "<circle cx='80' cy='75' r='35' fill='gold' fill-opacity='0.8'/><text x='12' y='28' font-family='Arial' font-size='20'>SVG \u4e2d\u6587 abc</text>"
 [IO.File]::WriteAllText("$dir/text.svg", ($svg -f [regex]::Unescape($text)))
 $p = Start-Process $Exe -ArgumentList "`"$dir\text.svg`"" -PassThru
-Start-Sleep -Seconds 4
+$watch = [Diagnostics.Stopwatch]::StartNew()
+while ($watch.Elapsed.TotalSeconds -lt 20 -and $p.MainWindowTitle -notlike '*text.svg*') { Start-Sleep -Milliseconds 100; $p.Refresh() }
+$seconds = $watch.Elapsed.TotalSeconds.ToString('0.0')
+Start-Sleep -Seconds 1
 Save-Screen 'svg'
-$p.Refresh()
-Test-That 'SVG with text is open' ($p.MainWindowTitle -like '*text.svg*') $p.MainWindowTitle
+Test-That 'SVG with text is open' ($p.MainWindowTitle -like '*text.svg*') "after $seconds s, $($p.MainWindowTitle)"
 if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 
 # ---- Saving: existing files are replaced completely or not at all
@@ -337,7 +339,9 @@ function Test-NoTempFiles([string]$When) {
 }
 function Save-As([string]$Path) {
 	Send-Keys '^s'
-	Start-Sleep -Milliseconds 1500
+	# The dialog of Windows needs some seconds the first time, keys sent before are lost
+	foreach ($i in 1..60) { if ([Smoke.Win32]::GetForegroundWindow() -ne $p.MainWindowHandle) { break }; Start-Sleep -Milliseconds 250 }
+	Start-Sleep -Milliseconds 2500
 	Save-Screen 'save-dialog'
 	Send-Keys "$Path~"
 	Send-Keys '%y' # replace the existing file
