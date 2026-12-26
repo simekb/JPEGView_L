@@ -172,6 +172,21 @@ function Test-That([string]$What, [bool]$Good, [string]$Details = '') {
 
 function Send-Keys([string]$Keys) { [Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
 
+# Other programs can take the focus on a new machine, and Windows often ignores SetForegroundWindow then. A click on the title bar always works.
+function Set-Active([IntPtr]$Window) {
+	foreach ($i in 1..5) {
+		[void][Smoke.Win32]::SetForegroundWindow($Window)
+		Start-Sleep -Milliseconds 1000
+		if ([Smoke.Win32]::GetForegroundWindow() -eq $Window) { return }
+		$origin = [int[]]::new(2); [void][Smoke.Win32]::ClientToScreen($Window, $origin)
+		[Windows.Forms.Cursor]::Position = [Drawing.Point]::new($origin[0] + 150, $origin[1] - 12)
+		[Smoke.Win32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+		[Smoke.Win32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+		Start-Sleep -Milliseconds 500
+	}
+	Write-Host 'The window can not be activated'
+}
+
 function Get-ForegroundClass {
 	$s = [Text.StringBuilder]::new(100)
 	[void][Smoke.Win32]::GetClassName([Smoke.Win32]::GetForegroundWindow(), $s, 100)
@@ -186,8 +201,7 @@ $first = (Get-ChildItem $dir | Select-Object -First 1).FullName
 $p = Start-Process $Exe -ArgumentList "`"$first`"" -PassThru
 foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowTitle) { break } }
 $main = $p.MainWindowHandle
-[void][Smoke.Win32]::SetForegroundWindow($main)
-Start-Sleep -Milliseconds 1000
+Set-Active $main
 
 # The navigation panel is centered above the bottom edge and appears when the mouse is moved
 function Show-Panel {
@@ -331,8 +345,7 @@ function Save-As([string]$Path) {
 }
 $p = Start-Process $Exe -ArgumentList "`"$photo`"" -PassThru
 foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowTitle) { break } }
-[void][Smoke.Win32]::SetForegroundWindow($p.MainWindowHandle)
-Start-Sleep -Milliseconds 1000
+Set-Active $p.MainWindowHandle
 Test-That 'photo is open' ([Smoke.Win32]::GetForegroundWindow() -eq $p.MainWindowHandle) $p.MainWindowTitle
 if (-not $p.MainWindowTitle) { & "$PSScriptRoot/show-state.ps1" $p }
 
