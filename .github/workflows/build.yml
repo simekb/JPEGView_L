@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release with this version if all tests are successful, e.g. 2.0.1 or 2.0.1-beta1 (pre-release). Empty = only build
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -59,7 +64,7 @@ jobs:
           platform-arch: x64
           build-config: Release
           # Releases have the plain version number, all other builds show the commit
-          patch-version: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          patch-version: ${{ !inputs.release }}
 
       - uses: ./.github/actions/crash-dumps
 
@@ -193,9 +198,9 @@ jobs:
         shell: pwsh
         run: ./extras/scripts/damaged-images-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -Seed ${{ github.run_number }}
 
-  # For tags like v2.0.0, only if all tests were successful. Tags with a hyphen (v2.0.0-beta1) become a pre-release.
+  # "Run workflow" with a version, only if all tests were successful. Creates the tag, too.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: inputs.release
     needs: [build, windows-11, damaged-images]
     runs-on: ubuntu-latest
     permissions:
@@ -212,12 +217,11 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          version: ${{ inputs.release }}
         run: |
           set -eu
-          version="${TAG#v}"
           number="${version%%-*}"
-          # The tag must match the version of the program and the first section of the changelog
+          # It must match the version of the program and the first section of the changelog
           grep -q "JPEGVIEW_VERSION \"$number\\\\0\"" src/JPEGView/resource.h
           tr -d '\r' < CHANGELOG.txt | awk '/^\[/ { if (n++) exit } n' > section
           head -1 section | grep -qF "[$number]"
@@ -228,4 +232,4 @@ jobs:
           (cd out && sha256sum * | tee ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
           { cat extras/release-notes.md; echo; tail -n +2 section; } > notes
           case "$version" in *-*) pre=--prerelease;; *) pre=;; esac
-          gh release create "$TAG" out/* --title "JPEGView $version" --notes-file notes --verify-tag $pre
+          gh release create "v$version" out/* --target "$GITHUB_SHA" --title "JPEGView $version" --notes-file notes $pre
