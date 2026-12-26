@@ -58,6 +58,8 @@ jobs:
         with:
           platform-arch: x64
           build-config: Release
+          # Releases have the plain version number, all other builds show the commit
+          patch-version: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
       - uses: ./.github/actions/crash-dumps
 
@@ -196,3 +198,40 @@ jobs:
       - name: Open damaged images
         shell: pwsh
         run: ./extras/scripts/damaged-images-test.ps1 -Exe src/JPEGView/bin/x64/Release/JPEGView.exe -Seed ${{ github.run_number }}
+
+  # For tags like v2.0.0, only if all tests were successful. Tags with a hyphen (v2.0.0-beta1) become a pre-release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, windows-11, damaged-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: JPEGView-*
+          path: built
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="${TAG#v}"
+          number="${version%%-*}"
+          # The tag must match the version of the program and the first section of the changelog
+          grep -q "JPEGVIEW_VERSION \"$number\\\\0\"" src/JPEGView/resource.h
+          tr -d '\r' < CHANGELOG.txt | awk '/^\[/ { if (n++) exit } n' > section
+          head -1 section | grep -qF "[$number]"
+          mkdir out
+          cp "$(find built/JPEGView-Setup-* -name '*.msi')" "out/JPEGView64-$version.msi"
+          mv built/JPEGView-Release-* "JPEGView64-$version"
+          zip -qr "out/JPEGView64-$version.zip" "JPEGView64-$version"
+          (cd out && sha256sum * | tee ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          { cat extras/release-notes.md; echo; tail -n +2 section; } > notes
+          case "$version" in *-*) pre=--prerelease;; *) pre=;; esac
+          gh release create "$TAG" out/* --title "JPEGView $version" --notes-file notes --verify-tag $pre

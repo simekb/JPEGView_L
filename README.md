@@ -2,6 +2,10 @@
 
 aka JPEGView Linear
 
+This is a modified version of [KrokusPokus/JPEGView_L](https://github.com/KrokusPokus/JPEGView_L) with a new user interface, more formats and
+security fixes. Installer and ZIP file: [Releases](https://github.com/simekb/JPEGView_L/releases). What has changed: [CHANGELOG.txt](CHANGELOG.txt).
+The sections below about official releases, WinGet and PortableApps are about the original project.
+
 ## Core differences to the original version 
 
 * Up- and downsamples images in linear space. This is beneficial for lineart, where lines and edges otherwise come out too dark and screentones can show moiree patterns that don't exist in the actual image. This is of course also a problem with photographs, where image detail of the zoomed down on screen image will come out too dark, and while professional image editing tools like Photoshop and GIMP have been using linear light scaling for a long time, very few image viewers exist that actually give correct output, sticking to a incorrect but faster method of calculation instead. JPEGView_L uses multi-threading and SSE/AVX2 extensions to maintain a high resampling speed (~70% of IrfanView) while not cutting any corners quality-wise.

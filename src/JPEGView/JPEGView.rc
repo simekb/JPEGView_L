@@ -519,8 +519,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,4,0,11
- PRODUCTVERSION 1,4,0,11
+ FILEVERSION 2,0,0,0
+ PRODUCTVERSION 2,0,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -535,14 +535,14 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "KrokusPokus"
+            VALUE "CompanyName", "simekb"
             VALUE "FileDescription", "JPEGView"
-            VALUE "FileVersion", "1.4.0.11"
+            VALUE "FileVersion", "2.0.0.0"
             VALUE "InternalName", "JPEGView"
-            VALUE "LegalCopyright", "Copyright 2020-2023 Kevin M (sylikc), 2006-2018 David Kleiner"
+            VALUE "LegalCopyright", "Copyright 2026 simekb, 2023-2026 KrokusPokus, 2020-2023 Kevin M (sylikc), 2006-2018 David Kleiner"
             VALUE "OriginalFilename", "JPEGView.exe"
             VALUE "ProductName", "JPEGView Application"
-            VALUE "ProductVersion", "1.4.0.11"
+            VALUE "ProductVersion", "2.0.0.0"
         END
     END
     BLOCK "VarFileInfo"
