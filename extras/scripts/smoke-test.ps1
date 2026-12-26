@@ -179,6 +179,12 @@ function Test-That([string]$What, [bool]$Good, [string]$Details = '') {
 
 function Send-Keys([string]$Keys) { [Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
 
+# Slow machines need more than the time in Send-Keys
+function Wait-Menu {
+	foreach ($i in 1..50) { if ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 100 }
+	Start-Sleep -Milliseconds 500
+}
+
 # Other programs can take the focus on a new machine, and Windows often ignores SetForegroundWindow then. A click on the title bar always works.
 function Set-Active([IntPtr]$Window) {
 	foreach ($i in 1..5) {
@@ -230,6 +236,7 @@ Save-Screen 'panel'
 Test-That 'navigation panel is dark' ($c.R -lt 80 -and $c.G -lt 80 -and $c.B -lt 80) "$($c.R),$($c.G),$($c.B)"
 
 Send-Keys '+{F10}'
+Wait-Menu
 Save-Screen 'menu'
 $menuRect = [int[]]::new(4); [void][Smoke.Win32]::GetWindowRect([Smoke.Win32]::FindWindow('#32768', [NullString]::Value), $menuRect)
 $shot = Get-Screen
@@ -249,6 +256,7 @@ Start-Sleep -Milliseconds 300
 Start-Sleep -Milliseconds 700
 Test-That 'button opens the menu' ([Smoke.Win32]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
 Send-Keys '{UP}{UP}{UP}{RIGHT}'
+Wait-Menu
 Save-Screen 'more'
 Send-Keys '{ESC}{ESC}'
 

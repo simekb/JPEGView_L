@@ -1,5 +1,5 @@
-# Compares two versions of JPEGView: time from the start of the program until the image is visible, time for paging through
-# ten images, and memory. The images come from speed-images.py. Other programs must not be in front of the window.
+# Compares two versions of JPEGView: time from the start of the program until the image is visible, time per image for paging,
+# and memory. The images come from speed-images.py. Other programs must not be in front of the window.
 param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Images, [int]$Runs = 5)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
