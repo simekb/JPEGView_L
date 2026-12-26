@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -Namespace Speed -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hWnd);
 [DllImport("gdi32.dll")] public static extern int GetPixel(IntPtr hdc, int x, int y);
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 public static bool IsGold(IntPtr hdc, int x, int y) {
 	int c = GetPixel(hdc, x, y);
 	return (c & 255) > 180 && (c >> 8 & 255) > 140 && (c >> 16 & 255) < 110;
@@ -37,38 +37,43 @@ function Stop-Viewer($p) {
 function Measure-Open([string]$Exe, [string]$File) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$p = [Diagnostics.Process]::Start($Exe, "`"$File`"")
-	$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 40000)
+	$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 15000)
 	return $time, (Stop-Viewer $p)
 }
 # Presses the key for the next image as fast as the program takes it
 function Measure-Paging([string]$Exe) {
 	$p = [Diagnostics.Process]::Start($Exe, "`"$Images\pages\00.jpg`"")
 	Start-Sleep -Seconds 4
-	$p.Refresh(); [void][Speed.Win32]::SetForegroundWindow($p.MainWindowHandle)
-	Start-Sleep -Milliseconds 500
+	$p.Refresh()
 	$watch = [Diagnostics.Stopwatch]::StartNew()
-	foreach ($i in 1..9) { [Windows.Forms.SendKeys]::SendWait('{PGDN}') }
+	foreach ($i in 1..9) { [void][Speed.Win32]::PostMessage($p.MainWindowHandle, 0x100, [IntPtr]0x22, [IntPtr]1) } # Page down
 	$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 40000)
 	return $time, (Stop-Viewer $p)
 }
 function Get-Median($values) { $s = @($values | Sort-Object); return $s[[int][Math]::Floor($s.Count / 2)] }
 
 Write-Host "$env:NUMBER_OF_PROCESSORS processors, screen $($screen.Width)x$($screen.Height)"
-Write-Host ('{0,-24}{1,10}{2,10}{3,8}   {4,8}{5,8}   {6}' -f 'median of ' , 'old ms', 'new ms', 'new/old', 'old MB', 'new MB', 'all times in ms: old / new')
-$names = @((Get-ChildItem $Images -File | Sort-Object Name).Name) + 'paging'
+Write-Host ('{0,-26}{1,10}{2,10}{3,8}   {4,8}{5,8}   {6}' -f 'median of ' , 'old ms', 'new ms', 'new/old', 'old MB', 'new MB', 'first run: old / new')
+# Alone in a folder, and one between others, which are loaded in advance
+$names = @(Get-ChildItem $Images -File | Sort-Object Name | ForEach-Object {
+	[void](New-Item -ItemType Directory -Force "$Images\alone\$($_.Name)")
+	Copy-Item $_.FullName "$Images\alone\$($_.Name)"
+	"alone\$($_.Name)\$($_.Name)"
+}) + 'photo.jpg', 'small.jpg', 'pages\09.jpg', 'paging'
 foreach ($name in $names) {
+	$first = @{}
 	$times = @{ old = @(); new = @() }; $memory = @{ old = @(); new = @() }
 	# The first run only fills the caches of Windows, except for the time of the very first text
 	foreach ($run in 0..$Runs) {
 		foreach ($which in 'old', 'new') {
+			if ($run -gt 0 -and $first[$which] -lt 0) { continue }
 			$exe = if ($which -eq 'old') { $Old } else { $New }
 			$r = if ($name -eq 'paging') { Measure-Paging $exe } else { Measure-Open $exe "$Images\$name" }
 			if ($run -gt 0) { $times[$which] += $r[0]; $memory[$which] += $r[1] }
-			elseif ($name -eq 'text.svg') { Write-Host "text.svg, first time, ${which}: $([int]$r[0]) ms" }
-			if ($r[0] -lt 0 -and $run -eq 0) { $times[$which] = @(-1); break }
+			else { $first[$which] = $r[0] }
 		}
 	}
+	foreach ($which in 'old', 'new') { if ($first[$which] -lt 0) { $times[$which] = @([double]::NaN); $memory[$which] = @(0) } }
 	$o = Get-Median $times.old; $n = Get-Median $times.new
-	Write-Host ('{0,-24}{1,10:0}{2,10:0}{3,8:0.00}   {4,8:0}{5,8:0}   {6} / {7}' -f $name, $o, $n, ($n / $o), (Get-Median $memory.old), (Get-Median $memory.new),
-		(($times.old | ForEach-Object { [int]$_ }) -join ' '), (($times.new | ForEach-Object { [int]$_ }) -join ' '))
+	Write-Host ('{0,-26}{1,10:0}{2,10:0}{3,8:0.00}   {4,8:0}{5,8:0}   {6:0} / {7:0}' -f ($name -replace '^alone.*\\', ''), $o, $n, ($n / $o), (Get-Median $memory.old), (Get-Median $memory.new), $first.old, $first.new)
 }
