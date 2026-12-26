@@ -56,10 +56,10 @@ tifffile.imwrite(out + 'photo.dng', cfa, photometric=32803, metadata=None, extra
 	(50714, 'H', 1, 0, True), (50717, 'H', 1, 60000, True), (50721, '2i', 9, [v for m in matrix for v in (m, 1000000)], True),
 	(50728, '2I', 3, (1, 1, 1, 1, 1, 1), True), (50778, 'H', 1, 21, True)])
 
-# For paging: the last one is the only one with a gold disc
+# For paging: every second one has a gold disc
 os.makedirs(out + 'pages', exist_ok=True)
 blue = disc((0, 0, 255))
 for n in range(10):
-	(i if n == 9 else blue).save(out + 'pages/%02d.jpg' % n, quality=92)
+	(i if n % 2 else blue).save(out + 'pages/%02d.jpg' % n, quality=92)
 for name in sorted(os.listdir(out)):
 	print(name, os.path.getsize(out + name) // 1024, 'KB')

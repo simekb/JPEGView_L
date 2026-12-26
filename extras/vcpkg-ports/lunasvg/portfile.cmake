@@ -2,6 +2,7 @@
 # - never opens files or network shares named in the document
 # - embedded images can only be PNG or JPEG
 # - limits for nesting, copied elements, layers, dashes and the rendering time
+# - only the fonts that are used are opened, not all installed ones
 # - characters missing in the font are taken from other fonts, e.g. Chinese text in Arial
 # To update: change the version and SHA512 as in vcpkg, adapt the patch if it does not apply any more.
 vcpkg_from_github(

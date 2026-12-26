@@ -1,15 +1,68 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c526159..572b745 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -23,6 +23,7 @@ endif()
+ set(lunasvg_sources
+     source/lunasvg.cpp
+     source/graphics.cpp
++    source/systemfonts.cpp
+     source/svgelement.cpp
+     source/svggeometryelement.cpp
+     source/svglayoutstate.cpp
 diff --git a/source/graphics.cpp b/source/graphics.cpp
-index 248c087..6c22ca9 100644
+index 248c087..2fcbb44 100644
 --- a/source/graphics.cpp
 +++ b/source/graphics.cpp
-@@ -1,4 +1,6 @@
+@@ -1,5 +1,8 @@
  #include "graphics.h"
 +
 +#include <new>
  #include "lunasvg.h"
++#include "systemfonts.h"
  
  #include <cfloat>
-@@ -481,11 +483,61 @@ float Font::xHeight() const
+ #include <cmath>
+@@ -419,9 +422,19 @@ bool FontFaceCache::addFontFace(const std::string& family, bool bold, bool itali
+     return !face.isNull();
+ }
+ 
++static plutovg_font_face_t* findFont(plutovg_font_face_cache_t* cache, const char* family, bool bold, bool italic)
++{
++    auto face = plutovg_font_face_cache_get(cache, family, bold, italic);
++#ifdef _WIN32
++    if(face == nullptr)
++        face = findSystemFont(family, bold, italic);
++#endif
++    return face;
++}
++
+ FontFace FontFaceCache::getFontFace(const std::string& family, bool bold, bool italic) const
+ {
+-    if(auto face = plutovg_font_face_cache_get(m_cache, family.data(), bold, italic)) {
++    if(auto face = findFont(m_cache, family.data(), bold, italic)) {
+         return FontFace(face);
+     }
+ 
+@@ -444,7 +457,7 @@ FontFace FontFaceCache::getFontFace(const std::string& family, bool bold, bool i
+ 
+     for(auto value : generic_fallbacks) {
+         if(value.generic == family || family.empty()) {
+-            return FontFace(plutovg_font_face_cache_get(m_cache, value.fallback, bold, italic));
++            return FontFace(findFont(m_cache, value.fallback, bold, italic));
+         }
+     }
+ 
+@@ -454,7 +467,7 @@ FontFace FontFaceCache::getFontFace(const std::string& family, bool bold, bool i
+ FontFaceCache::FontFaceCache()
+     : m_cache(plutovg_font_face_cache_create())
+ {
+-#ifndef LUNASVG_DISABLE_LOAD_SYSTEM_FONTS
++#if !defined(LUNASVG_DISABLE_LOAD_SYSTEM_FONTS) && !defined(_WIN32) // see systemfonts.cpp
+     plutovg_font_face_cache_load_sys(m_cache);
+ #endif
+ }
+@@ -481,11 +494,61 @@ float Font::xHeight() const
      return extents.h;
  }
  
@@ -74,7 +127,7 @@ index 248c087..6c22ca9 100644
  }
  
  std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
-@@ -496,12 +548,19 @@ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
+@@ -496,12 +559,19 @@ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
  std::shared_ptr<Canvas> Canvas::create(float x, float y, float width, float height)
  {
      constexpr int kMaxSize = 1 << 15;
@@ -95,7 +148,7 @@ index 248c087..6c22ca9 100644
      return std::shared_ptr<Canvas>(new Canvas(l, t, r - l, b - t));
  }
  
-@@ -553,7 +612,18 @@ void Canvas::strokePath(const Path& path, const StrokeData& strokeData, const Tr
+@@ -553,7 +623,18 @@ void Canvas::strokePath(const Path& path, const StrokeData& strokeData, const Tr
      plutovg_canvas_set_line_cap(m_canvas, static_cast<plutovg_line_cap_t>(strokeData.lineCap()));
      plutovg_canvas_set_line_join(m_canvas, static_cast<plutovg_line_join_t>(strokeData.lineJoin()));
      plutovg_canvas_set_dash_offset(m_canvas, strokeData.dashOffset());
@@ -115,7 +168,7 @@ index 248c087..6c22ca9 100644
      plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
      plutovg_canvas_stroke_path(m_canvas, path.data());
  }
-@@ -564,8 +634,10 @@ void Canvas::fillText(const std::u32string_view& text, const Font& font, const P
+@@ -564,8 +645,10 @@ void Canvas::fillText(const std::u32string_view& text, const Font& font, const P
      plutovg_canvas_transform(m_canvas, &transform.matrix());
      plutovg_canvas_set_fill_rule(m_canvas, PLUTOVG_FILL_RULE_NON_ZERO);
      plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
@@ -128,7 +181,7 @@ index 248c087..6c22ca9 100644
  }
  
  void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, const Font& font, const Point& origin, const Transform& transform)
-@@ -579,8 +651,10 @@ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, cons
+@@ -579,8 +662,10 @@ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, cons
      plutovg_canvas_set_dash_offset(m_canvas, 0.f);
      plutovg_canvas_set_dash_array(m_canvas, nullptr, 0);
      plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
@@ -141,7 +194,7 @@ index 248c087..6c22ca9 100644
  }
  
  void Canvas::clipPath(const Path& path, FillRule clipRule, const Transform& transform)
-@@ -682,8 +756,16 @@ Canvas::Canvas(const Bitmap& bitmap)
+@@ -682,8 +767,16 @@ Canvas::Canvas(const Bitmap& bitmap)
  {
  }
  
@@ -354,3 +407,136 @@ index 1e0d434..3acf5df 100644
      void beginGroup(const SVGBlendInfo& blendInfo);
      void endGroup(const SVGBlendInfo& blendInfo);
  
+diff --git a/source/systemfonts.cpp b/source/systemfonts.cpp
+new file mode 100644
+index 0000000..9913025
+--- /dev/null
++++ b/source/systemfonts.cpp
+@@ -0,0 +1,108 @@
++// Finds installed fonts with the font service of Windows. The original opens every file in C:\Windows\Fonts before the
++// first text is drawn, this takes seconds when many fonts are installed.
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <dwrite.h>
++#include <wrl/client.h>
++
++#include <climits>
++#include <map>
++#include <mutex>
++#include <string>
++
++#include "systemfonts.h"
++
++#pragma comment(lib, "dwrite.lib")
++
++using Microsoft::WRL::ComPtr;
++
++namespace lunasvg {
++
++namespace {
++
++// The file stays open as long as the font is used
++struct FontData {
++    ComPtr<IDWriteFontFileStream> stream;
++    const void* data = nullptr;
++    void* context = nullptr;
++};
++
++void releaseFontData(void* closure)
++{
++    auto font = static_cast<FontData*>(closure);
++    font->stream->ReleaseFileFragment(font->context);
++    delete font;
++}
++
++IDWriteGdiInterop* fontService()
++{
++    static const ComPtr<IDWriteGdiInterop> service = [] {
++        ComPtr<IDWriteFactory> factory;
++        ComPtr<IDWriteGdiInterop> interop;
++        if(SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf()))))
++            factory->GetGdiInterop(&interop);
++        return interop;
++    }();
++    return service.Get();
++}
++
++plutovg_font_face_t* loadFont(IDWriteFontFile* file, const void* key, UINT32 keySize, UINT32 index)
++{
++    ComPtr<IDWriteFontFileLoader> loader;
++    ComPtr<IDWriteFontFileStream> stream;
++    UINT64 size = 0;
++    if(FAILED(file->GetLoader(&loader)) || FAILED(loader->CreateStreamFromKey(key, keySize, &stream))
++        || FAILED(stream->GetFileSize(&size)) || size == 0 || size > INT_MAX) {
++        return nullptr;
++    }
++    auto font = new FontData;
++    font->stream = stream;
++    if(FAILED(stream->ReadFileFragment(&font->data, 0, size, &font->context))) {
++        delete font;
++        return nullptr;
++    }
++    // Calls releaseFontData also if it fails
++    return plutovg_font_face_load_from_data(font->data, static_cast<unsigned int>(size), static_cast<int>(index), releaseFontData, font);
++}
++
++} // namespace
++
++plutovg_font_face_t* findSystemFont(const char* family, bool bold, bool italic)
++{
++    // Names as in the font menu of simple programs, e.g. also "Arial Black". Longer names do not exist.
++    LOGFONTW logFont = {};
++    logFont.lfWeight = bold ? FW_BOLD : FW_NORMAL;
++    logFont.lfItalic = italic;
++    logFont.lfCharSet = DEFAULT_CHARSET;
++    if(!*family || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, family, -1, logFont.lfFaceName, LF_FACESIZE))
++        return nullptr;
++
++    static std::mutex mutex;
++    std::lock_guard<std::mutex> lock(mutex);
++
++    ComPtr<IDWriteFont> font;
++    ComPtr<IDWriteFontFace> face;
++    ComPtr<IDWriteFontFile> file;
++    UINT32 fileCount = 1;
++    const void* key = nullptr;
++    UINT32 keySize = 0;
++    if(!fontService() || FAILED(fontService()->CreateFontFromLOGFONT(&logFont, &font)) || FAILED(font->CreateFontFace(&face))
++        || FAILED(face->GetFiles(&fileCount, &file)) || !file || FAILED(file->GetReferenceKey(&key, &keySize))) {
++        return nullptr;
++    }
++
++    // Each font is loaded only once, also if it is found by different names
++    static std::map<std::pair<std::string, UINT32>, plutovg_font_face_t*> fonts;
++    const auto index = face->GetIndex();
++    const auto id = std::make_pair(std::string(static_cast<const char*>(key), keySize), index);
++    auto it = fonts.find(id);
++    if(it == fonts.end())
++        it = fonts.emplace(id, loadFont(file.Get(), key, keySize, index)).first;
++    return it->second;
++}
++
++} // namespace lunasvg
++#endif
+diff --git a/source/systemfonts.h b/source/systemfonts.h
+new file mode 100644
+index 0000000..2a06879
+--- /dev/null
++++ b/source/systemfonts.h
+@@ -0,0 +1,13 @@
++#ifndef LUNASVG_SYSTEMFONTS_H
++#define LUNASVG_SYSTEMFONTS_H
++
++#include <plutovg.h>
++
++namespace lunasvg {
++
++// Returns NULL if there is no such font. The font is not to be destroyed by the caller.
++plutovg_font_face_t* findSystemFont(const char* family, bool bold, bool italic);
++
++} // namespace lunasvg
++
++#endif

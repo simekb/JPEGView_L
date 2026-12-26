@@ -24,7 +24,7 @@ jobs:
           python extras/scripts/speed-images.py img
           cd empty
           $root = "$env:VCPKG_INSTALLATION_ROOT"
-          foreach ($t in 'guard', 'noguard', 'o2') {
+          foreach ($t in 'guard') {
             & "$root\vcpkg.exe" install "libwebp[dwebp]:x64-$t" --classic --overlay-triplets=../trip | Select-Object -Last 3
             Write-Host "=== $t"
             Select-String -Path "$root\buildtrees\libwebp\config-x64-$t*.log" -Pattern 'WEBP_HAVE|SIMD|arch' | ForEach-Object Line | Select-Object -First 30

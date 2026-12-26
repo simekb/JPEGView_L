@@ -12,10 +12,10 @@ public static bool IsGold(IntPtr hdc, int x, int y) {
 	return (c & 255) > 180 && (c >> 8 & 255) > 140 && (c >> 16 & 255) < 110;
 }
 // Returns the time in ms, -1 if nothing is visible after the given time
-public static double WaitForGold(System.Diagnostics.Stopwatch watch, int x, int y, int max) {
+public static double WaitForGold(System.Diagnostics.Stopwatch watch, int x, int y, int max, bool gold = true) {
 	IntPtr hdc = GetDC(IntPtr.Zero);
 	while (watch.ElapsedMilliseconds < max) {
-		if (IsGold(hdc, x, y)) return watch.Elapsed.TotalMilliseconds;
+		if (IsGold(hdc, x, y) == gold) return watch.Elapsed.TotalMilliseconds;
 		System.Threading.Thread.Sleep(2);
 	}
 	return -1;
@@ -40,15 +40,18 @@ function Measure-Open([string]$Exe, [string]$File) {
 	$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 15000)
 	return $time, (Stop-Viewer $p)
 }
-# Presses the key for the next image as fast as the program takes it
+# Shows nine more images, presses the key for the next one as soon as an image is visible. Returns the time per image.
 function Measure-Paging([string]$Exe) {
 	$p = [Diagnostics.Process]::Start($Exe, "`"$Images\pages\00.jpg`"")
 	Start-Sleep -Seconds 4
 	$p.Refresh()
 	$watch = [Diagnostics.Stopwatch]::StartNew()
-	foreach ($i in 1..9) { [void][Speed.Win32]::PostMessage($p.MainWindowHandle, 0x100, [IntPtr]0x22, [IntPtr]1) } # Page down
-	$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 40000)
-	return $time, (Stop-Viewer $p)
+	foreach ($i in 1..9) {
+		[void][Speed.Win32]::PostMessage($p.MainWindowHandle, 0x100, [IntPtr]0x22, [IntPtr]1) # Page down
+		$time = [Speed.Win32]::WaitForGold($watch, $x, $y, 15000, ($i % 2 -eq 1))
+		if ($time -lt 0) { break }
+	}
+	return ($time / 9), (Stop-Viewer $p)
 }
 function Get-Median($values) { $s = @($values | Sort-Object); return $s[[int][Math]::Floor($s.Count / 2)] }
 

@@ -12,6 +12,12 @@ if(PORT STREQUAL "7zip")
 	set(VCPKG_LIBRARY_LINKAGE dynamic)
 endif()
 
+# libwebp 1.6.0 does not use SSE2, SSE4.1 and AVX2 when it is built with CMake and Visual C++, which makes it a lot slower.
+# Fixed in src/dsp/cpu.h after that version, remove this when there is a newer one.
+if(PORT STREQUAL "libwebp")
+	string(APPEND VCPKG_C_FLAGS " /DWEBP_MSC_SSE2 /DWEBP_MSC_SSE41 /DWEBP_MSC_AVX2")
+endif()
+
 # Only used for writing files, but would need vcomp140.dll
 if(PORT STREQUAL "directxtex")
 	set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DBC_USE_OPENMP=OFF)

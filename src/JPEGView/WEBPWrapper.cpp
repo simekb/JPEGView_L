@@ -83,7 +83,18 @@ void* WebpReaderWriter::ReadImage(int& width,
 				outOfMemory = true;
 				return NULL;
 			}
-			WebPDecodeBGRAInto((const uint8_t*)buffer, sizebytes, pPixelData, size, nStride);
+			// Like WebPDecodeBGRAInto(), but uses a second thread
+			WebPDecoderConfig config;
+			if (WebPInitDecoderConfig(&config)) {
+				config.options.use_threads = 1;
+				config.output.colorspace = MODE_BGRA;
+				config.output.is_external_memory = 1;
+				config.output.u.RGBA.rgba = pPixelData;
+				config.output.u.RGBA.stride = nStride;
+				config.output.u.RGBA.size = size;
+				WebPDecode((const uint8_t*)buffer, sizebytes, &config);
+				WebPFreeDecBuffer(&config.output);
+			}
 
 			// ICCP transform in place
 			ICCProfileTransform::DoTransform(transform, pPixelData, pPixelData, width, height);
